@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>劍橋自動化科技・箭橋實業・祥國科技</title>
+<meta name="claude:search" content="劍橋自動化科技股份有限公司、箭橋實業有限公司與祥國科技有限公司的企業形象網站。包含首頁主視覺、關於我們、服務項目、合作流程與兩間公司的聯絡資訊及地圖連結。白底黑字搭配紅色強調色的瑞士風格企業官網。">
+<meta name="description" content="劍橋自動化科技股份有限公司・箭橋實業有限公司・祥國科技有限公司 官方網站">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;112,800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav" id="top">
+  <div class="wrap nav-in">
+    <a class="logo" href="#home" aria-label="回到首頁">
+      <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect width="40" height="40" fill="currentColor"/><path d="M8 28 L20 10 L32 28" fill="none" stroke="#e4002b" stroke-width="5"/><rect x="17" y="24" width="6" height="8" fill="#fff"/></svg>
+      <span>劍橋自動化<small>箭橋實業・祥國科技</small></span>
+    </a>
+    <button class="menu-btn" id="menuBtn" aria-label="開啟選單" aria-expanded="false" aria-controls="menu">
+      <span></span><span></span><span></span>
+    </button>
+    <nav id="menu">
+      <a href="#about">關於我們</a>
+      <a href="#services">服務項目</a>
+      <a href="#process">合作流程</a>
+      <a href="#contact" class="cta">聯絡我們</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- 首頁主視覺 -->
+  <section class="hero" id="home">
+    <div class="wrap hero-in">
+      <div class="hero-text">
+        <p class="kicker">高雄・台南 雙據點</p>
+        <h1>讓工廠動起來的<br>自動化夥伴</h1>
+        <p class="lead">劍橋自動化科技、箭橋實業與祥國科技，為南台灣製造業提供自動化設備規劃、製作與維護服務。</p>
+        <p class="ph-note">示意文案，請依公司實際業務替換</p>
+        <div class="btns">
+          <a href="#contact" class="btn primary">聯絡我們</a>
+          <a href="#services" class="btn">查看服務</a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 520 420" class="machine">
+          <!-- 地面與輸送帶 -->
+          <rect x="0" y="330" width="520" height="90" fill="var(--soft)"/>
+          <rect x="20" y="290" width="480" height="34" rx="17" fill="var(--ink)"/>
+          <g class="rollers" fill="var(--bg)">
+            <circle cx="50" cy="307" r="9"/><circle cx="110" cy="307" r="9"/><circle cx="170" cy="307" r="9"/>
+            <circle cx="230" cy="307" r="9"/><circle cx="290" cy="307" r="9"/><circle cx="350" cy="307" r="9"/>
+            <circle cx="410" cy="307" r="9"/><circle cx="470" cy="307" r="9"/>
+          </g>
+          <!-- 輸送帶上的工件 -->
+          <g class="boxes">
+            <rect class="box b1" x="40" y="250" width="44" height="40" fill="#e4002b"/>
+            <rect class="box b2" x="40" y="250" width="44" height="40" fill="var(--grey)"/>
+            <rect class="box b3" x="40" y="250" width="44" height="40" fill="#e4002b"/>
+          </g>
+          <!-- 機械手臂 -->
+          <rect x="300" y="200" width="90" height="90" fill="var(--ink)"/>
+          <rect x="315" y="215" width="60" height="10" fill="#e4002b"/>
+          <g class="arm">
+            <circle cx="345" cy="195" r="22" fill="var(--ink)"/>
+            <g class="upper">
+              <rect x="335" y="80" width="20" height="120" rx="10" fill="var(--grey)"/>
+              <circle cx="345" cy="85" r="16" fill="var(--ink)"/>
+              <g class="lower">
+                <rect x="245" y="75" width="105" height="20" rx="10" fill="#e4002b"/>
+                <rect x="232" y="70" width="18" height="50" fill="var(--ink)"/>
+                <rect x="224" y="118" width="10" height="22" fill="var(--ink)"/>
+                <rect x="248" y="118" width="10" height="22" fill="var(--ink)"/>
+              </g>
+            </g>
+          </g>
+          <!-- 控制面板 -->
+          <rect x="420" y="150" width="80" height="140" fill="var(--bg)" stroke="var(--ink)" stroke-width="6"/>
+          <rect x="434" y="166" width="52" height="34" fill="var(--ink)"/>
+          <polyline class="pulse" points="438,186 450,186 455,174 462,194 468,182 482,182" fill="none" stroke="#e4002b" stroke-width="3"/>
+          <circle class="led" cx="444" cy="222" r="7" fill="#e4002b"/>
+          <circle cx="468" cy="222" r="7" fill="var(--grey)"/>
+          <rect x="434" y="244" width="52" height="8" fill="var(--grey)"/>
+          <rect x="434" y="260" width="34" height="8" fill="var(--grey)"/>
+          <!-- 標籤 -->
+          <text x="345" y="40" text-anchor="middle" class="tag">機械手臂</text>
+          <text x="460" y="138" text-anchor="middle" class="tag">PLC 控制</text>
+          <text x="140" y="365" text-anchor="middle" class="tag">輸送線</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 數字列 -->
+  <section class="figures">
+    <div class="wrap figs">
+      <div><b>2</b><span>營運據點<br>高雄楠梓・台南新市</span></div>
+      <div><b>3</b><span>核心服務<br>規劃・製作・維護</span></div>
+      <div><b>1</b><span>單一窗口<br>從設計到售後</span></div>
+    </div>
+  </section>
+
+  <!-- 關於我們 -->
+  <section class="about" id="about">
+    <div class="wrap two">
+      <h2>關於我們</h2>
+      <div>
+        <p>劍橋自動化科技股份有限公司位於高雄市楠梓區，專注於工業自動化設備與系統整合；箭橋實業有限公司與祥國科技有限公司位於台南市新市區，協同提供設備製作與在地服務。三間公司分工合作，讓客戶在南台灣就近取得完整的自動化解決方案。</p>
+        <p class="ph-note">示意文案，請填入公司沿革、成立年份與經營理念</p>
+        <div class="duo">
+          <article>
+            <h3>劍橋自動化科技股份有限公司</h3>
+            <p>高雄市楠梓區加昌路62號1樓</p>
+          </article>
+          <article>
+            <h3>箭橋實業有限公司</h3>
+            <p>台南市新市區豐榮176-22號</p>
+          </article>
+          <article>
+            <h3>祥國科技有限公司</h3>
+            <p>台南市新市區豐榮176-22號</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 服務項目 -->
+  <section class="services" id="services">
+    <div class="wrap">
+      <div class="head">
+        <h2>服務項目</h2>
+        <p class="ph-note">示意項目，請依實際業務增減</p>
+      </div>
+      <div class="grid" id="serviceGrid"></div>
+    </div>
+  </section>
+
+  <!-- 合作流程 -->
+  <section class="process" id="process">
+    <div class="wrap">
+      <h2>合作流程</h2>
+      <ol class="steps" id="steps"></ol>
+    </div>
+  </section>
+
+  <!-- 聯絡我們 -->
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <h2>聯絡我們</h2>
+      <div class="cards">
+        <article class="card">
+          <p class="city">高雄</p>
+          <h3>劍橋自動化科技股份有限公司</h3>
+          <dl>
+            <dt>地址</dt><dd>高雄市楠梓區加昌路62號1樓</dd>
+            <dt>電話</dt><dd><a href="tel:+88662432255">06-2432255</a></dd>
+          </dl>
+          <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=%E9%AB%98%E9%9B%84%E5%B8%82%E6%A5%A0%E6%A2%93%E5%8D%80%E5%8A%A0%E6%98%8C%E8%B7%AF62%E8%99%9F">在 Google 地圖開啟</a>
+        </article>
+        <article class="card">
+          <p class="city">台南</p>
+          <h3>箭橋實業有限公司<br>祥國科技有限公司</h3>
+          <dl>
+            <dt>地址</dt><dd>台南市新市區豐榮176-22號</dd>
+            <dt>電話</dt><dd><a href="tel:+88662432255">06-2432255</a></dd>
+          </dl>
+          <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=%E5%8F%B0%E5%8D%97%E5%B8%82%E6%96%B0%E5%B8%82%E5%8D%80%E8%B1%90%E6%A6%AE176-22%E8%99%9F">在 Google 地圖開啟</a>
+        </article>
+      </div>
+
+      <form class="form" id="contactForm" novalidate>
+        <h3>線上詢問</h3>
+        <div class="row">
+          <label>姓名<input id="fName" name="name" required autocomplete="name"></label>
+          <label>聯絡電話<input id="fPhone" name="phone" type="tel" required autocomplete="tel"></label>
+        </div>
+        <label>詢問內容<textarea id="fMsg" name="message" rows="4" required></textarea></label>
+        <button class="btn primary" type="submit">送出詢問</button>
+        <p class="form-msg" id="formMsg" role="status"></p>
+        <p class="ph-note">此表單目前僅為前端示意，尚未串接寄信或資料庫，上線前需另行設定</p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <b>劍橋自動化科技股份有限公司</b>
+      <p>高雄市楠梓區加昌路62號1樓・06-2432255</p>
+    </div>
+    <div>
+      <b>箭橋實業有限公司・祥國科技有限公司</b>
+      <p>台南市新市區豐榮176-22號・06-2432255</p>
+    </div>
+    <p class="copy">© <span id="year"></span> 劍橋自動化科技股份有限公司・箭橋實業有限公司・祥國科技有限公司</p>
+  </div>
+</footer>
+
+<a href="#home" class="to-top" id="toTop" aria-label="回到頂端">↑</a>
+
+<script src="script.js"></script>
+</body>
+</html>
