@@ -1,0 +1,147 @@
+{
+  // ===== 服務項目（示意內容，請依實際業務修改）=====
+  const services = [
+    { t: '自動化設備設計', d: '依產線需求規劃專用設備與治具，從概念到細部設計。',
+      i: '<rect x="6" y="10" width="36" height="28" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 30 L22 20 L28 26 L34 16" fill="none" stroke="#e4002b" stroke-width="3"/>' },
+    { t: '機械手臂整合', d: '機械手臂選型、夾爪設計與產線整合調機。',
+      i: '<circle cx="12" cy="38" r="5" fill="currentColor"/><path d="M12 38 L20 18 L36 14" fill="none" stroke="currentColor" stroke-width="4"/><path d="M36 8 v12 M42 8 v12" stroke="#e4002b" stroke-width="3"/>' },
+    { t: 'PLC 控制系統', d: '控制程式撰寫、人機介面設計與電控盤配置。',
+      i: '<rect x="8" y="6" width="32" height="36" fill="none" stroke="currentColor" stroke-width="3"/><rect x="14" y="12" width="20" height="10" fill="#e4002b"/><circle cx="18" cy="32" r="3" fill="currentColor"/><circle cx="30" cy="32" r="3" fill="currentColor"/>' },
+    { t: '輸送與搬運系統', d: '輸送線、移載機構與物流動線規劃。',
+      i: '<rect x="4" y="30" width="40" height="8" rx="4" fill="currentColor"/><rect x="10" y="18" width="12" height="12" fill="#e4002b"/><rect x="26" y="18" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3"/>' },
+    { t: '機械加工與製作', d: '零件加工、機構組裝與設備製作。',
+      i: '<circle cx="24" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M24 4 v8 M24 36 v8 M4 24 h8 M36 24 h8" stroke="currentColor" stroke-width="4"/><circle cx="24" cy="24" r="3" fill="#e4002b"/>' },
+    { t: '設備維護與改善', d: '定期保養、故障排除與既有設備升級改造。',
+      i: '<path d="M10 38 L26 22" stroke="currentColor" stroke-width="5"/><circle cx="32" cy="16" r="9" fill="none" stroke="#e4002b" stroke-width="4"/>' }
+  ];
+
+  // ===== 合作流程（示意內容）=====
+  const steps = [
+    { t: '需求諮詢', d: '了解產線現況與目標。' },
+    { t: '方案規劃', d: '提出設計構想與報價。' },
+    { t: '製作安裝', d: '設備製作、現場安裝與調機。' },
+    { t: '驗收保固', d: '教育訓練與後續維護服務。' }
+  ];
+
+  document.getElementById('serviceGrid').innerHTML = services.map(s =>
+    `<article class="svc reveal"><svg viewBox="0 0 48 48" aria-hidden="true">${s.i}</svg><h3>${s.t}</h3><p>${s.d}</p></article>`
+  ).join('');
+
+  document.getElementById('steps').innerHTML = steps.map((s, n) =>
+    `<li class="reveal"><b>${n + 1}</b><h3>${s.t}</h3><p>${s.d}</p></li>`
+  ).join('');
+
+  // ===== 手機版選單 =====
+  const menuBtn = document.getElementById('menuBtn');
+  const menu = document.getElementById('menu');
+  const setMenu = open => {
+    menu.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', open);
+    menuBtn.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
+  };
+  menuBtn.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+  // ===== 捲動效果：導覽列陰影、回到頂端按鈕 =====
+  const nav = document.querySelector('.nav');
+  const toTop = document.getElementById('toTop');
+  const onScroll = () => {
+    const y = window.scrollY;
+    nav.classList.toggle('scrolled', y > 10);
+    toTop.classList.toggle('show', y > 600);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // ===== 目前所在區塊高亮 =====
+  const links = [...menu.querySelectorAll('a')];
+  const secObs = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + en.target.id));
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('main section[id]').forEach(s => secObs.observe(s));
+
+  // ===== 進場動畫 =====
+  document.querySelectorAll('.two, .card, .form').forEach(el => el.classList.add('reveal'));
+  const revObs = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting) { en.target.classList.add('in'); revObs.unobserve(en.target); }
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach(el => revObs.observe(el));
+
+  // ===== 聯絡表單：透過 Web3Forms 寄到公司信箱 =====
+  // 到 https://web3forms.com 輸入收信 Email 取得 Access Key，貼在下方引號內。
+  // 收信地址只存在 Web3Forms 帳號裡，不會出現在網頁原始碼中。
+  const WEB3FORMS_KEY = 'ec55c1a9-cffe-4070-8f26-141f47b5f827';
+  const keySet = WEB3FORMS_KEY && WEB3FORMS_KEY !== 'YOUR_ACCESS_KEY_HERE';
+  const form = document.getElementById('contactForm');
+  const msg = document.getElementById('formMsg');
+  const submitBtn = document.getElementById('fSubmit');
+  if (keySet) document.getElementById('formNote').remove();
+
+  const show = (text, ok) => { msg.className = 'form-msg ' + (ok ? 'ok' : 'bad'); msg.textContent = text; };
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const required = [...form.querySelectorAll('[required]')];
+    let ok = true;
+    required.forEach(f => {
+      const bad = !f.value.trim();
+      f.classList.toggle('err', bad);
+      if (bad) ok = false;
+    });
+    const phone = document.getElementById('fPhone');
+    if (phone.value.trim() && !/^[0-9+\-()\s#]{7,}$/.test(phone.value.trim())) {
+      phone.classList.add('err'); ok = false;
+    }
+    const email = document.getElementById('fEmail');
+    const emailBad = email.value.trim() !== '' && !email.checkValidity();
+    email.classList.toggle('err', emailBad);
+    if (emailBad) ok = false;
+    if (!ok) return show('請完整填寫姓名、正確的聯絡電話與詢問內容。', false);
+
+    if (!keySet) return show('表單尚未設定 Web3Forms 金鑰，目前無法寄出。', false);
+
+    const data = Object.fromEntries(new FormData(form));
+    if (data.botcheck) return; // 機器人防護
+    const payload = {
+      access_key: WEB3FORMS_KEY,
+      subject: '官網線上詢問：' + data.name,
+      from_name: '公司官網',
+      姓名: data.name,
+      聯絡電話: data.phone,
+      Email: data.email || '（未填）',
+      詢問內容: data.message
+    };
+    if (data.email) payload.replyto = data.email;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = '傳送中…';
+    try {
+      const res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const out = await res.json();
+      if (res.ok && out.success) {
+        show('感謝您的詢問，我們已收到訊息，將盡快與您聯繫。', true);
+        form.reset();
+      } else {
+        show('送出失敗：' + (out.message || '請稍後再試，或直接來電 06-2432255。'), false);
+      }
+    } catch {
+      show('網路連線異常，請稍後再試，或直接來電 06-2432255。', false);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '送出詢問';
+    }
+  });
+
+  // ===== 頁尾年份 =====
+  document.getElementById('year').textContent = new Date().getFullYear();
+}

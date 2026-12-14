@@ -178,10 +178,12 @@
           <label>姓名<input id="fName" name="name" required autocomplete="name"></label>
           <label>聯絡電話<input id="fPhone" name="phone" type="tel" required autocomplete="tel"></label>
         </div>
+        <label>Email（選填）<input id="fEmail" name="email" type="email" autocomplete="email"></label>
         <label>詢問內容<textarea id="fMsg" name="message" rows="4" required></textarea></label>
-        <button class="btn primary" type="submit">送出詢問</button>
+        <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn primary" type="submit" id="fSubmit">送出詢問</button>
         <p class="form-msg" id="formMsg" role="status"></p>
-        <p class="ph-note">此表單目前僅為前端示意，尚未串接寄信或資料庫，上線前需另行設定</p>
+        <p class="ph-note" id="formNote">尚未設定 Web3Forms 金鑰：請在 script.js 填入 WEB3FORMS_KEY 後，表單才會寄出</p>
       </form>
     </div>
   </section>
