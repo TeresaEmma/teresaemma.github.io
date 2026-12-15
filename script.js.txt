@@ -1,0 +1,78 @@
+{
+  // ===== 服務項目（示意內容，請依實際業務修改）=====
+  const services = [
+    { t: '自動化設備設計', d: '依產線需求規劃專用設備與治具，從概念到細部設計。',
+      i: '<rect x="6" y="10" width="36" height="28" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 30 L22 20 L28 26 L34 16" fill="none" stroke="#e4002b" stroke-width="3"/>' },
+    { t: '機械手臂整合', d: '機械手臂選型、夾爪設計與產線整合調機。',
+      i: '<circle cx="12" cy="38" r="5" fill="currentColor"/><path d="M12 38 L20 18 L36 14" fill="none" stroke="currentColor" stroke-width="4"/><path d="M36 8 v12 M42 8 v12" stroke="#e4002b" stroke-width="3"/>' },
+    { t: 'PLC 控制系統', d: '控制程式撰寫、人機介面設計與電控盤配置。',
+      i: '<rect x="8" y="6" width="32" height="36" fill="none" stroke="currentColor" stroke-width="3"/><rect x="14" y="12" width="20" height="10" fill="#e4002b"/><circle cx="18" cy="32" r="3" fill="currentColor"/><circle cx="30" cy="32" r="3" fill="currentColor"/>' },
+    { t: '輸送與搬運系統', d: '輸送線、移載機構與物流動線規劃。',
+      i: '<rect x="4" y="30" width="40" height="8" rx="4" fill="currentColor"/><rect x="10" y="18" width="12" height="12" fill="#e4002b"/><rect x="26" y="18" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3"/>' },
+    { t: '機械加工與製作', d: '零件加工、機構組裝與設備製作。',
+      i: '<circle cx="24" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M24 4 v8 M24 36 v8 M4 24 h8 M36 24 h8" stroke="currentColor" stroke-width="4"/><circle cx="24" cy="24" r="3" fill="#e4002b"/>' },
+    { t: '設備維護與改善', d: '定期保養、故障排除與既有設備升級改造。',
+      i: '<path d="M10 38 L26 22" stroke="currentColor" stroke-width="5"/><circle cx="32" cy="16" r="9" fill="none" stroke="#e4002b" stroke-width="4"/>' }
+  ];
+
+  // ===== 合作流程（示意內容）=====
+  const steps = [
+    { t: '需求諮詢', d: '了解產線現況與目標。' },
+    { t: '方案規劃', d: '提出設計構想與報價。' },
+    { t: '製作安裝', d: '設備製作、現場安裝與調機。' },
+    { t: '驗收保固', d: '教育訓練與後續維護服務。' }
+  ];
+
+  document.getElementById('serviceGrid').innerHTML = services.map(s =>
+    `<article class="svc reveal"><svg viewBox="0 0 48 48" aria-hidden="true">${s.i}</svg><h3>${s.t}</h3><p>${s.d}</p></article>`
+  ).join('');
+
+  document.getElementById('steps').innerHTML = steps.map((s, n) =>
+    `<li class="reveal"><b>${n + 1}</b><h3>${s.t}</h3><p>${s.d}</p></li>`
+  ).join('');
+
+  // ===== 手機版選單 =====
+  const menuBtn = document.getElementById('menuBtn');
+  const menu = document.getElementById('menu');
+  const setMenu = open => {
+    menu.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', open);
+    menuBtn.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
+  };
+  menuBtn.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+  // ===== 捲動效果：導覽列陰影、回到頂端按鈕 =====
+  const nav = document.querySelector('.nav');
+  const toTop = document.getElementById('toTop');
+  const onScroll = () => {
+    const y = window.scrollY;
+    nav.classList.toggle('scrolled', y > 10);
+    toTop.classList.toggle('show', y > 600);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // ===== 目前所在區塊高亮 =====
+  const links = [...menu.querySelectorAll('a')];
+  const secObs = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + en.target.id));
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('main section[id]').forEach(s => secObs.observe(s));
+
+  // ===== 進場動畫 =====
+  document.querySelectorAll('.two, .card').forEach(el => el.classList.add('reveal'));
+  const revObs = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting) { en.target.classList.add('in'); revObs.unobserve(en.target); }
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach(el => revObs.observe(el));
+
+  // ===== 頁尾年份 =====
+  document.getElementById('year').textContent = new Date().getFullYear();
+}
