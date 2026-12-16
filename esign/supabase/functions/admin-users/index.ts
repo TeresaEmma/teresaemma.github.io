@@ -14,6 +14,9 @@ const json = (b: unknown, status = 200) =>
 const email = (a: string) => `${String(a).trim().toLowerCase()}@${DOMAIN}`;
 const okAcct = (a: unknown) => typeof a === "string" && /^[A-Za-z0-9._-]{2,40}$/.test(a.trim());
 const okKey = (a: unknown) => typeof a === "string" && /^[A-Za-z0-9_-]{1,60}$/.test(a);
+const sha32 = async (t: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))]
+    .map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 32);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -23,6 +26,13 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const body = await req.json();
+    const makeUser = async (ukey: string, acct: string, password: string, isAdmin: boolean) => {
+      const { data, error } = await admin.auth.admin.createUser({ email: email(acct), password, email_confirm: true });
+      if (error) throw new Error(/already/i.test(error.message) ? `${acct} 已經有帳號` : `${acct}：${error.message}`);
+      const { error: e2 } = await admin.from("profiles").insert({ id: data.user.id, acct: acct.trim(), ukey, is_admin: isAdmin, must_change: true });
+      if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error(`${acct}：${e2.message}`); }
+      return data.user.id as string;
+    };
 
     // 第一次使用：系統還沒有任何管理員時，建立 admin 帳號
     if (body.action === "bootstrap") {
@@ -41,6 +51,25 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // 從原型搬來的同仁第一次登入：用「工號＋身分證字號」比對原型的密碼雜湊，
+    // 比對成功才建立正式帳號，密碼設成大寫的身分證字號，之後系統會要求改密碼。
+    if (body.action === "legacy_login") {
+      const acct = String(body.acct ?? "").trim();
+      const pw = String(body.password ?? "");
+      if (!okAcct(acct) || !pw) return json({ ok: false });
+      const { data: row } = await admin.from("legacy_pw").select("ukey, acct, ph").eq("acct", acct.toUpperCase()).maybeSingle();
+      if (!row) return json({ ok: false });
+      const norm = pw.trim().toUpperCase();
+      if ((await sha32(row.acct.toUpperCase() + ":" + norm)) !== row.ph) return json({ ok: false });
+      const { data: meta } = await admin.from("kv").select("v").eq("k", "app/meta").maybeSingle();
+      const u = meta?.v?.users?.[row.ukey];
+      if (!u || u.off) return json({ ok: false, error: "這個帳號已停用，請洽系統管理員" });
+      if (norm.length < 6) return json({ ok: false });
+      await makeUser(row.ukey, row.acct, norm, u.role === "admin");
+      await admin.from("legacy_pw").delete().eq("ukey", row.ukey);
+      return json({ ok: true, password: norm });
+    }
+
     // 其他動作：必須是已登入的管理員
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: who } = await admin.auth.getUser(token);
@@ -52,17 +81,20 @@ Deno.serve(async (req) => {
       if (!okAcct(p.acct)) throw new Error(`帳號格式不正確：${p.acct}`);
       if (!okKey(p.ukey)) throw new Error(`人員代碼格式不正確：${p.ukey}`);
       if (typeof p.password !== "string" || p.password.length < 6) throw new Error(`${p.acct} 的密碼至少 6 個字元`);
-      const { data, error } = await admin.auth.admin.createUser({ email: email(p.acct), password: p.password, email_confirm: true });
-      if (error) throw new Error(/already/i.test(error.message) ? `${p.acct} 已經有帳號` : `${p.acct}：${error.message}`);
-      const { error: e2 } = await admin.from("profiles").insert({
-        id: data.user.id, acct: p.acct.trim(), ukey: p.ukey, is_admin: !!p.admin, must_change: true,
-      });
-      if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error(`${p.acct}：${e2.message}`); }
+      const { data: dup } = await admin.from("legacy_pw").select("ukey").eq("acct", p.acct.trim().toUpperCase()).maybeSingle();
+      if (dup) throw new Error(`${p.acct} 已經有帳號`);
+      await makeUser(p.ukey, p.acct, p.password, !!p.admin);
     };
     const idOf = async (ukey: string) => {
       const { data } = await admin.from("profiles").select("id").eq("ukey", ukey).maybeSingle();
-      if (!data) throw new Error("找不到這位人員的登入帳號");
-      return data.id as string;
+      if (data) return data.id as string;
+      // 還沒第一次登入的原型同仁：管理員要修改時，先替他建立正式帳號（密碼若沒重設，維持只能用原型密碼雜湊無法登入的隨機值）
+      const { data: lg } = await admin.from("legacy_pw").select("acct").eq("ukey", ukey).maybeSingle();
+      if (!lg) throw new Error("找不到這位人員的登入帳號");
+      const rnd = crypto.randomUUID() + crypto.randomUUID();
+      const id = await makeUser(ukey, lg.acct, rnd, false);
+      await admin.from("legacy_pw").delete().eq("ukey", ukey);
+      return id;
     };
 
     switch (body.action) {
@@ -113,6 +145,8 @@ Deno.serve(async (req) => {
       }
 
       case "delete": {
+        const { data: lg } = await admin.from("legacy_pw").select("ukey").eq("ukey", body.ukey).maybeSingle();
+        if (lg) { await admin.from("legacy_pw").delete().eq("ukey", body.ukey); return json({ ok: true }); }
         const id = await idOf(body.ukey);
         if (id === who.user.id) return json({ error: "不能刪除自己" }, 400);
         const { error } = await admin.auth.admin.deleteUser(id);

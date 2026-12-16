@@ -280,6 +280,7 @@ $('fPw').addEventListener('submit',async e=>{e.preventDefault();const a=$('pw1')
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();const a=$('lAcct').value.trim(),pw=$('lPw').value,btn=$('msBtn');$('lErr').textContent='';btn.disabled=true;btn.textContent='登入中…';
   try{let r=await sb.auth.signInWithPassword({email:emailOf(a),password:pw});
    const t=pw.trim();if(r.error&&/^[a-z][0-9]{9}$/i.test(t)&&t.toUpperCase()!==pw)r=await sb.auth.signInWithPassword({email:emailOf(a),password:t.toUpperCase()});
+   if(r.error&&!/banned/i.test(r.error.message)){try{const {data:lg}=await sb.functions.invoke('admin-users',{body:{action:'legacy_login',acct:a,password:pw}});if(lg&&lg.ok)r=await sb.auth.signInWithPassword({email:emailOf(a),password:lg.password});else if(lg&&lg.error){$('lErr').textContent=lg.error;return}}catch(_){}}
    if(r.error){$('lErr').textContent=/banned/i.test(r.error.message)?'這個帳號已停用，請洽系統管理員':/fetch|network/i.test(r.error.message)?'連不上伺服器，請檢查網路':'帳號或密碼錯誤';$('lPw').value='';$('lPw').focus();return}
    await afterAuth()}catch(err){$('lErr').textContent='登入失敗：'+(err.message||err)}finally{btn.disabled=false;btn.textContent='登入'}});
 $('fSetup').addEventListener('submit',async e=>{e.preventDefault();const a=$('sPw1').value,b=$('sPw2').value,er=$('sErr');er.textContent='';
