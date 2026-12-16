@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     const makeUser = async (ukey: string, acct: string, password: string, isAdmin: boolean) => {
       const { data, error } = await admin.auth.admin.createUser({ email: email(acct), password, email_confirm: true });
       if (error) throw new Error(/already/i.test(error.message) ? `${acct} 已經有帳號` : `${acct}：${error.message}`);
-      const { error: e2 } = await admin.from("profiles").insert({ id: data.user.id, acct: acct.trim(), ukey, is_admin: isAdmin, must_change: true });
+      const { error: e2 } = await admin.from("profiles").insert({ id: data.user.id, acct: acct.trim(), ukey, is_admin: isAdmin, must_change: false });
       if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error(`${acct}：${e2.message}`); }
       return data.user.id as string;
     };
@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
     }
 
     // 從原型搬來的同仁第一次登入：用「工號＋身分證字號」比對原型的密碼雜湊，
-    // 比對成功才建立正式帳號，密碼設成大寫的身分證字號，之後系統會要求改密碼。
+    // 比對成功才建立正式帳號，密碼設成大寫的身分證字號。
     if (body.action === "legacy_login") {
       const acct = String(body.acct ?? "").trim();
       const pw = String(body.password ?? "");
