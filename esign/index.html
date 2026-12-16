@@ -193,6 +193,9 @@ let S={roles:{},users:{},gone:{},notes:[],sigs:{},lastSup:{},docs:[]};USERS=S.us
 const save=()=>{push()};
 let pendMe=null,DB=null,dbLive=false,dbEmpty=false,W={},R={},padBusy=false,pendR=false,myProf=null;
 const cl=o=>JSON.parse(JSON.stringify(o));
+// 穩定排序鍵名後再轉字串：資料庫 jsonb 會重排鍵名順序，直接比字串會誤判成「有修改」，
+// 一般同仁就會試圖寫入只有管理員能改的人員名單而被拒，導致整批（含單據）存檔失敗
+const sj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
 const pieces=()=>{const p={'app/meta':{users:S.users,roles:S.roles||{},gone:S.gone||{}}};
  const CH=200000,bl=(v,key)=>{if(typeof v!=='string'||!v.startsWith('data:')||v.length<4000)return v;const n=Math.ceil(v.length/CH);for(let i=0;i<n;i++)p['blobs/'+key+'~'+i]={d:v.slice(i*CH,(i+1)*CH)};return 'blob:'+key+'#'+n};
  for(const d of S.docs){const f={...d,imgs:(d.imgs||[]).map((u,j)=>bl(u,'f'+d.id+'_i'+j)),steps:(d.steps||[]).map((x,j)=>x.sig?{...x,sig:bl(x.sig,'f'+d.id+'_g'+j)}:x)};if(d.stamped)f.stamped=d.stamped.map((x,j)=>x.img?{...x,img:bl(x.img,'f'+d.id+'_s'+j)}:x);p['forms/f'+d.id]=f}
@@ -208,20 +211,20 @@ const fromMap=M=>{const m=M['app/meta']||{};S.users=cl(m.users||{});S.gone=cl(m.
 let qBusy=false,qAgain=false;
 async function push(){if(!DB||!dbLive)return;if(qBusy){qAgain=true;return}qBusy=true;
  try{do{qAgain=false;const p=pieces();
-  const ord=Object.entries(p).sort((a,b)=>(b[0].startsWith('blobs/')?1:0)-(a[0].startsWith('blobs/')?1:0));for(const [k,v] of ord){const j=JSON.stringify(v);if(W[k]===j)continue;if(j.length>250000){toast('這張單據的截圖太大，無法儲存，請刪掉幾張截圖或改小後再試');continue}await DB.set(k,JSON.parse(j));W[k]=j}
+  const ord=Object.entries(p).sort((a,b)=>(b[0].startsWith('blobs/')?1:0)-(a[0].startsWith('blobs/')?1:0));for(const [k,v] of ord){if(k==='app/meta'&&!isAdmin())continue;const j=sj(v);if(W[k]===j)continue;if(j.length>250000){toast('這張單據的截圖太大，無法儲存，請刪掉幾張截圖或改小後再試');continue}await DB.set(k,JSON.parse(j));W[k]=j}
   for(const k of Object.keys(W))if(!(k in p)&&k!=='app/meta'){await DB.del(k);delete W[k]}
  }while(qAgain)}
  catch(e){console.error(e);toast(e&&e.code==='42501'?'沒有權限儲存這項修改，請洽系統管理員':'儲存失敗，請檢查網路後重新整理再試一次')}
  finally{qBusy=false}}
 const syncUI=()=>{const m=$('syncMsg');if(!m)return;m.textContent=dbLive?'':dbEmpty?'系統尚未初始化，請洽系統管理員。':'正在讀取資料…'};
 const apply=()=>{if(!R['app/meta'])return;
- if(!dbLive){dbLive=true;dbEmpty=false;fromMap(R);W={};for(const [k,v] of Object.entries(R))W[k]=JSON.stringify(v)}
- else{const before=JSON.stringify(pieces()),p=pieces(),M={};
-  for(const [k,v] of Object.entries(R)){const dirty=k in p?JSON.stringify(p[k])!==W[k]:k in W;M[k]=dirty&&k in p?p[k]:(dirty?undefined:v)}
+ if(!dbLive){dbLive=true;dbEmpty=false;fromMap(R);W={};for(const [k,v] of Object.entries(R))W[k]=sj(v)}
+ else{const before=sj(pieces()),p=pieces(),M={};
+  for(const [k,v] of Object.entries(R)){const dirty=k in p?sj(p[k])!==W[k]:k in W;M[k]=dirty&&k in p?p[k]:(dirty?undefined:v)}
   for(const [k,v] of Object.entries(p))if(!(k in R)&&!(k in W))M[k]=v;
   for(const k of Object.keys(M))if(M[k]===undefined)delete M[k];
-  for(const k of Object.keys(W))if(!(k in R))delete W[k];for(const [k,v] of Object.entries(R))W[k]=JSON.stringify(v);
-  fromMap(M);if(JSON.stringify(pieces())===before){syncUI();return}}
+  for(const k of Object.keys(W))if(!(k in R))delete W[k];for(const [k,v] of Object.entries(R))W[k]=sj(v);
+  fromMap(M);if(sj(pieces())===before){syncUI();return}}
  syncUI();if(me&&!USERS[me]){sb.auth.signOut().finally(()=>location.reload());return}
  if(pendMe){const k=pendMe;pendMe=null;if(USERS[k]&&!USERS[k].off){login(k,true);return}sb.auth.signOut();showLogin();$('lErr').textContent='這個帳號不在人員名單或已停用，請洽系統管理員';return}
  if(!me)return;
@@ -498,7 +501,7 @@ $('fNew').addEventListener('submit',async e=>{
   $('mNew').classList.remove('on');tab='mine';sel=id;render();toast(`已送出，已通知 ${nm(d.steps[0].u)}`);
 });
 $('detail').addEventListener('click',e=>{if(e.target.id==='uImport')$('uCsv').click();
-  if(e.target.id==='uBackup'&&DB){const o={exportedAt:new Date().toISOString(),kv:Object.fromEntries(DB.M)};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=`esign-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('備份已下載')}});
+  if(e.target.id==='uBackup'&&DB){const o={exportedAt:new Date().toISOString(),kv:Object.fromEntries(DB.M)};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([sj(o)],{type:'application/json'}));a.download=`esign-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('備份已下載')}});
 $('detail').addEventListener('change',async e=>{if(e.target.id!=='uCsv')return;const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('uImpMsg');
   const txt=(await f.text()).replace(/^\uFEFF/,'');const rows=txt.split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim().replace(/^"|"$/g,''))).filter(r=>r[0]);
   if(rows.length&&!/^[A-Za-z0-9._-]{2,40}$/.test(rows[0][0]))rows.shift();
