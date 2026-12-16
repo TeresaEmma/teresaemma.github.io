@@ -1,6 +1,6 @@
 /* ===== 基本設定 ===== */
 :root{
-  color-scheme:light dark;
+  color-scheme:light;
   --bg:light-dark(#ffffff,#0e0e0e);
   --ink:light-dark(#0e0e0e,#f2f2f2);
   --grey:light-dark(#9a9a9a,#6b6b6b);
@@ -10,8 +10,6 @@
   --head:"Archivo","Noto Sans TC",system-ui,sans-serif;
   --body:"Archivo","Noto Sans TC",system-ui,sans-serif;
 }
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--body);overflow-x:clip}
@@ -45,6 +43,8 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset
 #menu a:hover,#menu a.active{color:var(--red)}
 #menu a.cta{background:var(--ink);color:var(--bg)}
 #menu a.cta:hover{background:var(--red);color:#fff}
+#menu a.staff{border:2px solid var(--red);color:var(--red);padding:8px 12px}
+#menu a.staff:hover{background:var(--red);color:#fff}
 .menu-btn{display:none;width:46px;height:46px;border:0;background:none;padding:11px;cursor:pointer}
 .menu-btn span{display:block;height:3px;background:var(--ink);margin:5px 0;transition:transform .25s,opacity .25s}
 .menu-btn[aria-expanded=true] span:nth-child(1){transform:translateY(8px) rotate(45deg)}
@@ -139,13 +139,27 @@ dd{margin:0}
   .hero-in,.two{grid-template-columns:minmax(0,1fr)}
   .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@media (max-width:900px){
+  #menu a{padding:10px 10px}
+}
 @media (max-width:760px){
+  #menu a.staff{border-width:0;border-top:1px solid var(--soft);padding:16px clamp(16px,4vw,40px)}
   .menu-btn{display:block}
   #menu{position:absolute;top:72px;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;background:var(--bg);border-bottom:4px solid var(--line);max-height:0;overflow:hidden;transition:max-height .3s}
-  #menu.open{max-height:320px}
+  #menu.open{max-height:400px}
   #menu a{padding:16px clamp(16px,4vw,40px);border-top:1px solid var(--soft)}
   .cards,.duo,.foot-in{grid-template-columns:minmax(0,1fr)}
   .figs{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+  section{padding:44px 0}
+  .hero{padding-top:28px}
+  .hero-in{gap:8px}
+  .hero-art{margin:0 -8px}
+  .figures{padding:28px 0}
+  .figs{gap:14px}
+  .figs b{font-size:52px;min-width:1.1ch}
+  .lead{font-size:17px}
 }
 @media (max-width:480px){
   .steps{grid-template-columns:minmax(0,1fr)}
