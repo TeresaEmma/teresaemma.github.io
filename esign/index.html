@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>劍橋自動化 線上簽核系統</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="logo.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 清楚、可信賴的內部辦公工具，像已上線的產品
+   IDEA: 一張在部門間傳遞的公文夾，每關蓋章簽名
+   PICTURE: 工作區本身：待簽清單 + 文件詳情 + 關卡進度章
+   COLOUR and TYPE: 依公司 LOGO：深綠為主色、金黃為重點、淺綠灰底，紅色只用於退回；Libre Franklin + Noto Sans TC
+   LAYOUT: 頂列身分切換，左清單右詳情，600px 以下上下堆疊 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f1,#0e1913);--panel:light-dark(#fff,#15241b);--ink:light-dark(#14211a,#e8f1eb);--mute:light-dark(#5b6a61,#a3b4aa);--line:light-dark(#d9e4dc,#29392f);--ok:light-dark(#00693e,#43c287);--bad:light-dark(#b3261e,#f08a80);--soft:light-dark(#f6faf4,#1b2c22);--wait:light-dark(#b5c2b9,#5f7066);--gold:#eac900;--brand:#00693e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px max(3vw,16px);background:var(--brand);color:#fff;border-bottom:4px solid var(--gold)}
+.me{font-size:14px;opacity:.95}
+.login{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;overflow:auto;padding:24px 16px;align-items:flex-start;justify-content:center}.login.on{display:flex}
+.lcard{background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--brand);border-radius:16px;width:min(440px,100%);margin-top:6vh;padding:32px 28px;text-align:center;display:grid;gap:10px;justify-items:center}
+.logo.big{width:88px;height:88px;border:1px solid var(--line)}.logo.big img{width:70px;height:70px}
+.lco{margin:8px 0 0;color:var(--mute);font-size:15px}.lcard h2{margin:0 0 8px;font-size:30px;line-height:1.1}
+.ms{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:var(--brand);color:#fff;font-size:16px;min-height:48px}
+#acct{width:100%;text-align:left;border-top:1px solid var(--line);padding-top:12px}#acct h3{font-size:14px;color:var(--mute);margin:0 0 6px;font-weight:600}
+.acct{list-style:none;margin:0;padding:0;display:grid;gap:4px}.acct button{width:100%;text-align:left;background:transparent;border:1px solid var(--line);padding:8px 12px;display:grid;font-weight:400}.acct button:hover{background:var(--soft)}.acct b{font-weight:600}.acct span{font-size:13px;color:var(--mute)}
+input[type=password],input[type=email]{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);font-size:16px;min-height:44px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:600}.chk input{width:20px;height:20px}
+.brand{display:flex;align-items:center;gap:12px;flex:1}.logo{background:#fff;border-radius:10px;width:48px;height:48px;display:grid;place-items:center;flex:none}.logo img{width:38px;height:38px;object-fit:contain}.top h1{font-size:20px;margin:0;font-weight:800;line-height:1.2}.top h1 small{display:block;font-size:13px;font-weight:500;opacity:.8;letter-spacing:.02em}
+.top label{font-size:14px;display:flex;align-items:center;gap:8px}
+.top select{min-height:44px;border-radius:10px;border:0;padding:0 10px;font-size:16px;background:#fff;color:#14211a}
+.bell{background:transparent;color:#fff;border:1px solid currentColor;position:relative}
+.brand{min-width:0}.top h1{min-width:0;word-break:keep-all}
+@media(max-width:640px){.top{gap:8px 10px}.brand{flex:1 1 100%}.top h1{font-size:18px}.top h1 small{font-size:12px}.me{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .bell{min-height:38px;padding:0 12px;font-size:14px}}
+.bell b[hidden]{display:none}.bell b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:99px;font-size:12px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+.note{font-size:13px;color:var(--mute);padding:8px max(3vw,16px) 0}
+.wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;padding:12px max(3vw,16px) 32px;max-width:1240px;margin:0 auto}
+.card{background:var(--panel);border-radius:14px;border:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{background:transparent;padding:0 12px;font-size:15px;color:var(--mute)}
+.tabs button[aria-selected=true]{background:color-mix(in srgb,var(--ok) 10%,transparent);color:var(--ok)}
+.tabs i{font-style:normal;background:var(--bad);color:#fff;border-radius:99px;font-size:12px;padding:1px 7px;margin-left:4px}
+.new{margin:12px;width:calc(100% - 24px);background:var(--ok);color:#fff}
+.filt{padding:10px 12px 4px;display:grid;gap:8px;border-bottom:1px solid var(--line)}.filt .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filt input,.filt select{width:100%;min-width:0;font-size:14px}.filt .cnt{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute)}.filt .cnt button{background:transparent;padding:0 6px;font-size:13px;color:var(--ok);min-height:28px}
+.list{list-style:none;margin:0;padding:0 8px 8px}
+.list li button{width:100%;text-align:left;background:transparent;padding:12px;display:grid;gap:2px;border-radius:10px;font-weight:400}
+.list li button[aria-current=true]{background:var(--soft);box-shadow:inset 4px 0 0 var(--gold)}
+.list .t{font-weight:600}.list .m{font-size:13px;color:var(--mute)}
+.empty{padding:24px 16px;color:var(--mute);font-size:15px}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.p-run{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.p-ok{background:var(--ok);color:#fff}.p-bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.detail{padding:clamp(16px,3vw,28px)}
+.detail h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:6px 0 4px;text-wrap:balance}
+.meta{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.sec{margin-top:24px}.sec h3{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.files{display:flex;flex-wrap:wrap;gap:8px}
+.file{display:flex;align-items:center;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.file span{color:var(--mute);font-size:12px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.step{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:grid;gap:4px;align-content:start}
+.step .r{font-size:12px;color:var(--mute)}.step .n{font-weight:600}
+.step.cur{border:2px solid var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 25%,transparent)}.step.ok{border-color:var(--ok)}.step.bad{border-color:var(--bad)}
+.stamp{height:46px;display:flex;align-items:center}
+.stamp img{max-height:46px;max-width:100%;filter:light-dark(none,invert(1))}
+.stamp em{font-style:normal;font-size:13px;color:var(--mute)}
+.act{border:2px solid var(--ok);border-radius:14px;padding:16px;display:grid;gap:12px;background:var(--soft)}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);font-size:16px}
+canvas{width:100%;height:140px;background:#fff;border:1px dashed var(--mute);border-radius:10px;touch-action:none;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[hidden]{display:none!important}.go{background:var(--ok);color:#fff}.adm{border:1px dashed var(--mute);border-radius:14px;padding:14px 16px;display:grid;gap:10px}.adm h3{margin:0}.no{background:var(--bad);color:#fff}.ghost{background:transparent;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600}
+td.w{white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto;z-index:9}
+.modal.on{display:flex}.modal .card{width:min(640px,100%);padding:24px}
+.modal h2{margin:0 0 12px;font-size:24px}
+.field{display:grid;gap:6px;margin-bottom:14px}.field label{font-weight:600;font-size:15px}
+.field select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);font-size:16px}
+.route{font-size:14px;color:var(--mute)}
+.shots{display:flex;flex-wrap:wrap;gap:8px}.shots:empty{display:none}
+.shot{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}
+.shot img{display:block;height:96px;max-width:200px;object-fit:cover}
+.shot button{position:absolute;top:4px;right:4px;min-height:28px;width:28px;padding:0;border-radius:99px;background:rgb(0 0 0/.6);color:#fff;font-size:16px;line-height:1}
+.dshots{display:grid;gap:10px;margin-top:10px}.dshots img{max-width:100%;border:1px solid var(--line);border-radius:10px;display:block}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;z-index:10}
+.toast.on{opacity:1}
+.inbox li{padding:10px 0;border-bottom:1px solid var(--line);list-style:none;font-size:15px}.inbox{padding:0;margin:0}
+.inbox small{color:var(--mute);display:block}
+.sheet{background:#fff;color:#1a1817;border-radius:8px;padding:24px;border:1px solid #ddd}
+.sheet h4{margin:0 0 4px;font-size:20px}.sheet table td,.sheet table th{border-color:#ddd;color:#1a1817}
+.sheet img{max-height:40px}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="login" id="login" role="dialog" aria-modal="true" aria-labelledby="loginT"><div class="lcard">
+  <span class="logo big"><img id="loginLogo" alt="劍橋自動化科技標誌"></span>
+  <p class="lco">劍橋自動化科技股份有限公司</p><h2 id="loginT">線上簽核系統</h2>
+  <form id="fLogin" style="width:100%;text-align:left">
+   <div class="field"><label for="lAcct">帳號</label><input type="text" id="lAcct" autocomplete="username" required></div>
+   <div class="field"><label for="lPw">密碼</label><input type="password" id="lPw" autocomplete="current-password" required></div>
+   <p id="lErr" role="alert" style="color:var(--bad);margin:0 0 8px;min-height:1.5em;font-size:14px"></p>
+   <button class="ms" type="submit" id="msBtn">登入</button>
+  </form>
+  <p class="route">帳號密碼由系統管理員設定，忘記密碼請洽管理員。</p>
+  <form id="fSetup" style="width:100%;text-align:left"><div id="setup" hidden><p class="route" style="color:var(--ink)"><b>第一次使用：建立管理員帳號</b><br>系統還沒有管理員。請設定 admin 的密碼（至少 8 個字元），之後用帳號 <b>admin</b> 登入。</p>
+   <div class="field"><label for="sPw1">admin 密碼</label><input type="password" id="sPw1" autocomplete="new-password" minlength="8"></div>
+   <div class="field"><label for="sPw2">再輸入一次</label><input type="password" id="sPw2" autocomplete="new-password"></div>
+   <p id="sErr" role="alert" style="color:var(--bad);margin:0 0 8px;min-height:1.5em;font-size:14px"></p><button class="ms" type="submit">建立管理員帳號</button></div></form>
+  </div></div>
+<header class="top">
+  <div class="brand"><span class="logo"><img src="logo.png" alt="劍橋自動化科技標誌"></span><h1><small>劍橋自動化科技股份有限公司</small>線上簽核系統</h1></div>
+  <span class="me" id="meName"></span><button class="bell" id="chPw">改密碼</button><button class="bell" id="logout">登出</button>
+  <button class="bell" id="bell" aria-label="通知">通知<b id="bellN" hidden>0</b></button>
+</header>
+<p class="note"><span id="syncMsg">正在讀取資料…</span></p>
+<main class="wrap">
+  <section class="card" aria-label="文件清單">
+    <button class="new" id="newBtn">＋ 新增簽核單</button>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="filt" id="filt" hidden></div>
+    <ul class="list" id="list"></ul>
+  </section>
+  <section class="card detail" id="detail" aria-live="polite"></section>
+</main>
+
+<div class="modal" id="mNew" role="dialog" aria-modal="true" aria-labelledby="mNewT"><form class="card" id="fNew">
+  <h2 id="mNewT">新增簽核單</h2>
+  <div class="field"><label for="nType">表單類型</label><select id="nType"></select><div class="route" id="nRoute"></div></div>
+  <div class="field"><label for="nSup">指定直屬主管</label><select id="nSup"></select><div class="route">送出後這位主管會在系統的「通知」看到待簽單據。下次會自動帶入。</div></div>
+  <div class="field"><label for="nTitle">主旨</label><input type="text" id="nTitle" required placeholder="例如：與客戶合約用印（公司大章）"></div>
+  <div class="field"><label for="nDesc">說明</label><textarea id="nDesc" rows="3" placeholder="補充說明（選填）。可直接按 Ctrl+V（Mac 為 ⌘+V）貼上截圖"></textarea><div class="shots" id="nShots"></div><div class="route">截圖會顯示在說明下方，可貼多張，點 × 移除。</div></div>
+  <div class="field"><label for="nFile">附件</label><div class="files" id="nOld"></div><input type="file" id="nFile" multiple></div>
+  <div class="row"><button class="go" type="submit" id="nSubmit">送出簽核</button><button class="ghost" type="button" data-close>取消</button></div>
+</form></div>
+
+<div class="modal" id="mInbox" role="dialog" aria-modal="true" aria-labelledby="mInboxT"><div class="card">
+  <h2 id="mInboxT">通知</h2><ul class="inbox" id="inbox"></ul>
+  <div class="row" style="margin-top:12px"><button class="ghost" data-close>關閉</button></div>
+</div></div>
+
+<div class="modal" id="mSheet" role="dialog" aria-modal="true" aria-labelledby="mSheetT"><div class="card">
+  <h2 id="mSheetT">簽核頁預覽</h2><div id="sheet"></div>
+  <p class="route">簽核頁與原文件都保存在系統中，申請人與管理員隨時可以登入查看、下載。</p>
+  <div class="row"><button class="ghost" data-close>關閉</button></div>
+</div></div>
+<div class="modal" id="mAsk" role="dialog" aria-modal="true" aria-labelledby="mAskT"><form class="card" id="fAsk">
+  <h2 id="mAskT"></h2><p id="askMsg" style="margin-top:0"></p>
+  <div class="field" id="askWrap"><label for="askReason">原因（必填，會記入稽核紀錄）</label><textarea id="askReason" rows="2"></textarea></div>
+  <div class="row"><button class="no" type="submit" id="askOk"></button><button class="ghost" type="button" data-close>取消</button></div>
+</form></div>
+<div class="modal" id="mPw" role="dialog" aria-modal="true" aria-labelledby="mPwT"><form class="card" id="fPw">
+  <h2 id="mPwT">變更密碼</h2><p id="pwMsg" class="route" style="margin-top:0"></p>
+  <div class="field"><label for="pw1">新密碼（至少 8 個字元）</label><input type="password" id="pw1" required minlength="8" autocomplete="new-password"></div>
+  <div class="field"><label for="pw2">再輸入一次</label><input type="password" id="pw2" required autocomplete="new-password"></div>
+  <p id="pwErr" role="alert" style="color:var(--bad);margin:0 0 8px;min-height:1.5em;font-size:14px"></p>
+  <div class="row"><button class="go" type="submit">儲存新密碼</button><button class="ghost" type="button" id="pwCancel">取消</button></div>
+</form></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const CFG=window.ESIGN_CONFIG||{};
+if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY||!window.supabase){document.body.innerHTML='<p style="padding:24px;font-size:18px">系統設定不完整：請確認 config.js 已填好 Supabase 網址與金鑰，並且網路可以連到 cdn.jsdelivr.net。</p>';throw new Error('config missing')}
+const sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'esign-auth'}});
+const emailOf=a=>String(a).trim().toLowerCase()+'@'+(CFG.LOGIN_DOMAIN||'esign.local');
+const fn=async body=>{const {data,error}=await sb.functions.invoke('admin-users',{body});if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m}catch(_){}throw new Error(m)}if(data&&data.error)throw new Error(data.error);return data};
+const sz=s=>s>1048576?(s/1048576).toFixed(1)+' MB':Math.max(1,Math.round(s/1024))+' KB';
+const upl=async(f,id)=>{const p=`${id}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}${(f.name.match(/\.[A-Za-z0-9]{1,8}$/)||[''])[0].toLowerCase()}`;const {error}=await sb.storage.from('files').upload(p,f,{contentType:f.type||'application/octet-stream'});if(error)throw error;return p};
+const nextId=async()=>{const {data,error}=await sb.rpc('next_doc_id');if(error)throw error;return Number(data)};
+const chip=f=>f.p?`<button type="button" class="file" data-dl="${esc(f.p)}" data-n="${esc(f.n)}" title="下載">⬇ ${esc(f.n)} <span>${esc(f.z)}</span></button>`:`<div class="file">${esc(f.n)} <span>${esc(f.z)}</span></div>`;
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-dl]');if(!b)return;const {data,error}=await sb.storage.from('files').createSignedUrl(b.dataset.dl,300,{download:b.dataset.n});if(error){toast('無法下載：'+error.message);return}location.href=data.signedUrl});
+let USERS={};
+const ROLES={vp:'副總經理',asst:'協理',gm:'總經理',chair:'董事長',pres:'總裁',seal:'印章管理（用印）'};
+const TYPES={seal:{n:'用印申請單',route:[['gm','總經理'],['seal','用印','stamp']]},resign:{n:'離職申請書',route:[['vp','副總經理'],['asst','協理'],['gm','總經理'],['chair','董事長'],['pres','總裁']]},cosign:{n:'會簽單',route:[['vp','副總經理'],['asst','協理'],['gm','總經理']]},notice:{n:'公告',route:[['vp','副總經理'],['asst','協理'],['gm','總經理']]}};
+const RL=()=>(S&&S.roles)||{};
+const fullRoute=(type,sup)=>[[sup,'直屬主管'],...TYPES[type].route.map(([r,l,k])=>[RL()[r]||'',l,k])];
+const mk=(type,steps,sup)=>fullRoute(type,sup).map(([u,r,k],i)=>Object.assign({u,r,k:k||'',s:'wait'},steps[i]||{}));
+let S={roles:{},users:{},gone:{},notes:[],sigs:{},lastSup:{},docs:[]};USERS=S.users;
+const save=()=>{push()};
+let pendMe=null,DB=null,dbLive=false,dbEmpty=false,W={},R={},padBusy=false,pendR=false,myProf=null;
+const cl=o=>JSON.parse(JSON.stringify(o));
+const pieces=()=>{const p={'app/meta':{users:S.users,roles:S.roles||{},gone:S.gone||{}}};
+ const CH=200000,bl=(v,key)=>{if(typeof v!=='string'||!v.startsWith('data:')||v.length<4000)return v;const n=Math.ceil(v.length/CH);for(let i=0;i<n;i++)p['blobs/'+key+'~'+i]={d:v.slice(i*CH,(i+1)*CH)};return 'blob:'+key+'#'+n};
+ for(const d of S.docs){const f={...d,imgs:(d.imgs||[]).map((u,j)=>bl(u,'f'+d.id+'_i'+j)),steps:(d.steps||[]).map((x,j)=>x.sig?{...x,sig:bl(x.sig,'f'+d.id+'_g'+j)}:x)};if(d.stamped)f.stamped=d.stamped.map((x,j)=>x.img?{...x,img:bl(x.img,'f'+d.id+'_s'+j)}:x);p['forms/f'+d.id]=f}
+ const nb={};for(const n of S.notes||[])(nb[n.u]=nb[n.u]||[]).push(n);for(const [u,l] of Object.entries(nb))p['notes/'+u]={list:l.slice(0,200)};
+ for(const [u,img] of Object.entries(S.sigs||{}))p['sigs/'+u]={img};
+ for(const [u,v] of Object.entries(S.lastSup||{}))p['sup/'+u]={v};return p};
+const fromMap=M=>{const m=M['app/meta']||{};S.users=cl(m.users||{});S.gone=cl(m.gone||{});S.roles=cl(m.roles||{});USERS=S.users;
+ const ks=Object.keys(M),rb=v=>{if(typeof v!=='string'||!v.startsWith('blob:'))return v;const [key,n]=v.slice(5).split('#');let o='';for(let i=0;i<+n;i++){const b=M['blobs/'+key+'~'+i];if(!b)return v;o+=b.d}return o};
+ S.docs=ks.filter(k=>k.startsWith('forms/')).map(k=>{const d=cl(M[k]);d.imgs=(d.imgs||[]).map(rb);for(const x of d.steps||[])if(x.sig)x.sig=rb(x.sig);for(const x of d.stamped||[])if(x.img)x.img=rb(x.img);return d}).sort((a,b)=>b.id-a.id);
+ S.notes=[];for(const k of ks)if(k.startsWith('notes/'))S.notes.push(...cl(M[k].list||[]));
+ S.sigs={};for(const k of ks)if(k.startsWith('sigs/'))S.sigs[k.slice(5)]=M[k].img;
+ S.lastSup={};for(const k of ks)if(k.startsWith('sup/'))S.lastSup[k.slice(4)]=M[k].v};
+let qBusy=false,qAgain=false;
+async function push(){if(!DB||!dbLive)return;if(qBusy){qAgain=true;return}qBusy=true;
+ try{do{qAgain=false;const p=pieces();
+  const ord=Object.entries(p).sort((a,b)=>(b[0].startsWith('blobs/')?1:0)-(a[0].startsWith('blobs/')?1:0));for(const [k,v] of ord){const j=JSON.stringify(v);if(W[k]===j)continue;if(j.length>250000){toast('這張單據的截圖太大，無法儲存，請刪掉幾張截圖或改小後再試');continue}await DB.set(k,JSON.parse(j));W[k]=j}
+  for(const k of Object.keys(W))if(!(k in p)&&k!=='app/meta'){await DB.del(k);delete W[k]}
+ }while(qAgain)}
+ catch(e){console.error(e);toast(e&&e.code==='42501'?'沒有權限儲存這項修改，請洽系統管理員':'儲存失敗，請檢查網路後重新整理再試一次')}
+ finally{qBusy=false}}
+const syncUI=()=>{const m=$('syncMsg');if(!m)return;m.textContent=dbLive?'':dbEmpty?'系統尚未初始化，請洽系統管理員。':'正在讀取資料…'};
+const apply=()=>{if(!R['app/meta'])return;
+ if(!dbLive){dbLive=true;dbEmpty=false;fromMap(R);W={};for(const [k,v] of Object.entries(R))W[k]=JSON.stringify(v)}
+ else{const before=JSON.stringify(pieces()),p=pieces(),M={};
+  for(const [k,v] of Object.entries(R)){const dirty=k in p?JSON.stringify(p[k])!==W[k]:k in W;M[k]=dirty&&k in p?p[k]:(dirty?undefined:v)}
+  for(const [k,v] of Object.entries(p))if(!(k in R)&&!(k in W))M[k]=v;
+  for(const k of Object.keys(M))if(M[k]===undefined)delete M[k];
+  for(const k of Object.keys(W))if(!(k in R))delete W[k];for(const [k,v] of Object.entries(R))W[k]=JSON.stringify(v);
+  fromMap(M);if(JSON.stringify(pieces())===before){syncUI();return}}
+ syncUI();if(me&&!USERS[me]){sb.auth.signOut().finally(()=>location.reload());return}
+ if(pendMe){const k=pendMe;pendMe=null;if(USERS[k]&&!USERS[k].off){login(k,true);return}sb.auth.signOut();showLogin();$('lErr').textContent='這個帳號不在人員名單或已停用，請洽系統管理員';return}
+ if(!me)return;
+ const a=document.activeElement;if(padBusy||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||document.querySelector('.modal.on,dialog[open]')){pendR=true;return}render()};
+document.addEventListener('pointerdown',e=>{if(e.target&&e.target.id==='pad')padBusy=true});
+setInterval(()=>{if(pendR&&!padBusy){const a=document.activeElement;if(!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))&&!document.querySelector('.modal.on,dialog[open]')){pendR=false;if(me)render()}}},1500);
+// Supabase 資料同步：kv 表存放所有資料，透過 Realtime 即時更新
+function makeDB(onChange){const M=new Map();let tm=null,pend=new Set();
+ const load=async()=>{const n=500,got=new Map();for(let from=0;;from+=n){const {data,error}=await sb.from('kv').select('k,v').order('k').range(from,from+n-1);if(error)throw error;for(const r of data)got.set(r.k,r.v);if(data.length<n)break}M.clear();for(const [k,v] of got)M.set(k,v)};
+ const fire=()=>{for(const k of Object.keys(R))delete R[k];for(const [k,v] of M)R[k]=cl(v);if(!R['app/meta']){dbEmpty=true;syncUI();return}onChange()};
+ const refetch=async()=>{const ks=[...pend];pend=new Set();if(!ks.length)return;for(let i=0;i<ks.length;i+=50){const part=ks.slice(i,i+50);const {data,error}=await sb.from('kv').select('k,v').in('k',part);if(error)return;const seen=new Set();for(const r of data){M.set(r.k,r.v);seen.add(r.k)}for(const k of part)if(!seen.has(k))M.delete(k)}fire()};
+ let subs=0;
+ return {M,
+  set:async(k,v)=>{const {error}=await sb.from('kv').upsert({k,v});if(error)throw error;M.set(k,v)},
+  del:async k=>{const {error}=await sb.from('kv').delete().eq('k',k);if(error)throw error;M.delete(k)},
+  start:async()=>{await load();fire();
+   sb.channel('kv-changes').on('postgres_changes',{event:'*',schema:'public',table:'kv'},p=>{const k=(p.new&&p.new.k)||(p.old&&p.old.k);if(!k)return;pend.add(k);clearTimeout(tm);tm=setTimeout(refetch,400)}).subscribe(st=>{if(st==='SUBSCRIBED'&&subs++>0)load().then(fire).catch(()=>{})});
+   setInterval(()=>{if(document.visibilityState==='visible'&&!qBusy)load().then(fire).catch(()=>{})},120000)}}}
+async function startDB(){if(DB)return;DB=makeDB(apply);try{await DB.start()}catch(e){console.error(e);DB=null;$('syncMsg').textContent='讀取資料失敗，請重新整理再試。';showLogin();$('lErr').textContent='讀取資料失敗：'+(e.message||e)}}
+async function afterAuth(){const {data:{user}}=await sb.auth.getUser();if(!user){showLogin();return}
+ const {data:pr,error}=await sb.from('profiles').select('ukey,acct,must_change').eq('id',user.id).maybeSingle();
+ if(error||!pr){await sb.auth.signOut();showLogin();$('lErr').textContent='這個帳號尚未設定完成，請洽系統管理員';return}
+ myProf=pr;pendMe=pr.ukey;$('lErr').textContent='登入中，正在讀取資料…';await startDB()}
+
+let me=null,tab='todo',sel=null,selUser=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const nm=u=>USERS[u]?USERS[u].n:(S.gone&&S.gone[u]?S.gone[u]+'（已刪除）':u);
+const curStep=d=>d.steps.findIndex(s=>s.s==='cur');
+const sealers=()=>{const r=S.roles||{};return [...new Set([r.seal,...(r.sealMore||[])].filter(k=>k&&USERS[k]&&!USERS[k].off))]};
+const isSealer=k=>sealers().includes(k);
+const usOf=s=>s.k==='stamp'&&s.s!=='ok'?sealers():[];
+const isMine=s=>!!s&&(s.u===me||usOf(s).includes(me));
+const who=s=>{const a=usOf(s);return a.length>1?a.map(nm).join('、'):nm(s.u)};
+const STAT={run:['簽核中','p-run'],ok:['已核准','p-ok'],bad:['已退回','p-bad'],void:['已作廢','p-bad'],del:['已刪除','p-bad']};
+const isAdmin=()=>!!(USERS[me]&&USERS[me].role==='admin');
+const isMgr=()=>!!(USERS[me]&&USERS[me].role==='mgr');
+const pill=d=>`<span class="pill ${STAT[d.status][1]}">${STAT[d.status][0]}</span>`;
+const where=d=>{if(d.status==='void')return '已作廢';if(d.status==='del')return '已刪除';if(d.status==='ok')return '已結案';if(d.status==='bad')return '退回給申請人';const i=curStep(d);return `目前在：${who(d.steps[i])}（${d.steps[i].r}）`};
+const notify=(u,msg)=>{if(!u||!USERS[u])return;S.notes.unshift({u,msg,at:now(),read:false,mail:USERS[u].e||''})};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)};
+
+$('loginLogo').src=document.querySelector('.top .logo img').src;
+function showLogin(){$('fLogin').reset();$('lErr').textContent='';$('login').classList.add('on');$('lAcct').focus();
+ sb.rpc('needs_setup').then(({data})=>{$('setup').hidden=!data;$('fLogin').hidden=!!data}).catch(()=>{})}
+function login(k,quiet){me=k;tab=isAdmin()?'all':'todo';selUser=null;sel=(lists()[tab][0]||{}).id??null;$('login').classList.remove('on');render();if(!quiet)toast(`歡迎，${nm(k)}`);if(myProf&&myProf.must_change)setTimeout(()=>askPw(true),300)}
+function askPw(force){$('fPw').reset();$('pwErr').textContent='';$('pwMsg').textContent=force?'這是您第一次登入（或密碼剛被管理員重設），請先設定自己的新密碼。':'設定新的登入密碼。';$('pwCancel').hidden=!!force;$('mPw').dataset.force=force?'1':'';open('mPw')}
+$('chPw').addEventListener('click',()=>askPw(false));
+$('pwCancel').addEventListener('click',()=>$('mPw').classList.remove('on'));
+$('fPw').addEventListener('submit',async e=>{e.preventDefault();const a=$('pw1').value,b=$('pw2').value;
+  if(a.length<8){$('pwErr').textContent='密碼至少 8 個字元';return}if(a!==b){$('pwErr').textContent='兩次輸入不一樣';return}
+  const {error}=await sb.auth.updateUser({password:a});
+  if(error){$('pwErr').textContent=/same|different/i.test(error.message)?'新密碼不能跟原本的一樣':/weak|short/i.test(error.message)?'密碼太簡單，請換一個':'變更失敗：'+error.message;return}
+  await sb.rpc('clear_must_change');if(myProf)myProf.must_change=false;$('mPw').dataset.force='';$('mPw').classList.remove('on');toast('密碼已更新，下次請用新密碼登入')});
+$('fLogin').addEventListener('submit',async e=>{e.preventDefault();const a=$('lAcct').value.trim(),pw=$('lPw').value,btn=$('msBtn');$('lErr').textContent='';btn.disabled=true;btn.textContent='登入中…';
+  try{let r=await sb.auth.signInWithPassword({email:emailOf(a),password:pw});
+   const t=pw.trim();if(r.error&&/^[a-z][0-9]{9}$/i.test(t)&&t.toUpperCase()!==pw)r=await sb.auth.signInWithPassword({email:emailOf(a),password:t.toUpperCase()});
+   if(r.error){$('lErr').textContent=/banned/i.test(r.error.message)?'這個帳號已停用，請洽系統管理員':/fetch|network/i.test(r.error.message)?'連不上伺服器，請檢查網路':'帳號或密碼錯誤';$('lPw').value='';$('lPw').focus();return}
+   await afterAuth()}catch(err){$('lErr').textContent='登入失敗：'+(err.message||err)}finally{btn.disabled=false;btn.textContent='登入'}});
+$('fSetup').addEventListener('submit',async e=>{e.preventDefault();const a=$('sPw1').value,b=$('sPw2').value,er=$('sErr');er.textContent='';
+  if(a.length<8){er.textContent='密碼至少 8 個字元';return}if(a!==b){er.textContent='兩次輸入不一樣';return}
+  try{await fn({action:'bootstrap',password:a});const r=await sb.auth.signInWithPassword({email:emailOf('admin'),password:a});if(r.error)throw r.error;$('setup').hidden=true;$('fLogin').hidden=false;await afterAuth();toast('管理員帳號已建立，請到「人員管理」新增同仁')}catch(err){er.textContent='建立失敗：'+(err.message||err)}});
+$('logout').addEventListener('click',async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()});
+
+const lists=()=>{const live=S.docs.filter(d=>d.status!=='del');return {todo:live.filter(d=>d.status==='run'&&isMine(d.steps[curStep(d)])),seal:isSealer(me)?live.filter(d=>d.steps.some(x=>x.k==='stamp')):[],mine:live.filter(d=>d.by===me),done:live.filter(d=>d.steps.some(s=>s.u===me&&(s.s==='ok'||s.s==='bad'))),all:isAdmin()?S.docs:[],team:isMgr()?live.filter(d=>(USERS[me].team||[]).includes(d.by)):[]}};
+function render(){padBusy=false;syncUI();
+  const L=lists();
+  $('meName').textContent=nm(me)+(USERS[me].t?`（${USERS[me].t}）`:'');$('newBtn').textContent=isAdmin()?'＋ 新增人員':'＋ 新增簽核單';
+  const T=isAdmin()?[['all','全部單據'],['users','人員管理']]:[['todo','待我簽核'],['mine','我的申請'],['done','我簽過的']].concat(isSealer(me)?[['seal','用印單據']]:[]).concat(isMgr()?[['team','組員單據']]:[]);
+  $('tabs').innerHTML=T.map(([k,n])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${k==='todo'&&L.todo.length?`<i>${L.todo.length}</i>`:''}</button>`).join('');
+  renderFilt();
+  if(tab==='users'){const q=(S.uq||'').trim().toLowerCase();$('list').innerHTML=`<li style="padding:8px 4px"><input type="text" id="uSearch" placeholder="搜尋姓名或工號（共 ${Object.keys(USERS).length} 人）" value="${esc(S.uq||'')}" aria-label="搜尋人員"></li>`+Object.entries(USERS).map(([k,u])=>`<li data-q="${esc((u.n+' '+u.acct).toLowerCase())}"${q&&!(u.n+' '+u.acct).toLowerCase().includes(q)?' hidden':''}><button data-uid="${esc(k)}" aria-current="${selUser===k}"><span class="t">${esc(u.n)}</span><span class="m">${esc([u.t,'帳號 '+u.acct].filter(Boolean).join(' · '))}</span><span class="m">${u.role==='admin'?'<span class="pill p-ok">管理員</span>':u.role==='mgr'?`<span class="pill p-ok">主管・${(u.team||[]).length} 位組員</span>`:'<span class="pill p-run">一般同仁</span>'} ${u.off?'<span class="pill p-bad">已停用</span>':''}</span></button></li>`).join('');renderUsers();return}
+  renderItems(L);
+  const n=S.notes.filter(x=>x.u===me&&!x.read).length;$('bellN').hidden=!n;$('bellN').textContent=n;
+  renderDetail();
+}
+const FL={};const fOf=()=>FL[tab]||(FL[tab]={q:'',type:'',st:'',from:'',to:''});
+const dOf=d=>d.ts||(((d.no||'').match(/-(\d{4})-/)||[])[1]||String(new Date().getFullYear()))+'-'+(d.at||'').slice(0,5).replace('/','-');
+const fActive=f=>!!(f.q||f.type||f.st||f.from||f.to);
+function fApply(arr){const f=fOf(),q=f.q.trim().toLowerCase();return arr.filter(d=>(!q||[d.no,d.title,nm(d.by),d.desc].join(' ').toLowerCase().includes(q))&&(!f.type||d.type===f.type)&&(!f.st||d.status===f.st)&&(!f.from||dOf(d)>=f.from)&&(!f.to||dOf(d)<=f.to))}
+function renderFilt(){const el=$('filt');if(tab==='users'){el.hidden=true;el.dataset.tab='';return}el.hidden=false;if(el.dataset.tab===tab&&el.dataset.me===me)return;el.dataset.tab=tab;el.dataset.me=me;const f=fOf();
+  const sts=tab==='todo'?[]:['run','ok','bad','void'].concat(tab==='all'?['del']:[]);
+  el.innerHTML=`<input type="search" id="fQ" placeholder="搜尋單號、標題、申請人" value="${esc(f.q)}" aria-label="搜尋">
+  <div class="row"><select id="fType" aria-label="文件類別"><option value="">全部類別</option>${Object.entries(TYPES).map(([k,t])=>`<option value="${k}"${f.type===k?' selected':''}>${esc(t.n)}</option>`).join('')}</select>${sts.length?`<select id="fSt" aria-label="狀態"><option value="">全部狀態</option>${sts.map(k=>`<option value="${k}"${f.st===k?' selected':''}>${STAT[k][0]}</option>`).join('')}</select>`:'<span></span>'}</div>
+  <div class="cnt" style="margin-bottom:-4px"><span>送出日期（起～迄）</span></div><div class="row"><input type="date" id="fFrom" value="${esc(f.from)}" aria-label="送出日期起" title="送出日期起"><input type="date" id="fTo" value="${esc(f.to)}" aria-label="送出日期迄" title="送出日期迄"></div>
+  <div class="cnt"><span id="fCnt"></span><button type="button" id="fClr">清除篩選</button></div>`}
+function renderItems(L){L=L||lists();if(tab==='users')return;const all=L[tab]||[],arr=fApply(all),f=fOf();
+  const c=$('fCnt');if(c)c.textContent=fActive(f)?`符合 ${arr.length} / ${all.length} 筆`:`共 ${all.length} 筆`;const cb=$('fClr');if(cb)cb.hidden=!fActive(f);
+  $('list').innerHTML=arr.length?arr.map(d=>`<li><button data-id="${d.id}" aria-current="${sel===d.id}"><span class="t">${esc(d.title)}</span><span class="m">${esc(TYPES[d.type].n)} · ${esc(nm(d.by))} · ${esc(d.at)}</span><span class="m">${pill(d)} ${esc(where(d))}</span></button></li>`).join(''):`<li class="empty">${all.length?'沒有符合篩選條件的文件。':tab==='team'?((USERS[me].team||[]).length?'組員目前沒有單據。':'尚未設定組員，請洽系統管理員。'):tab==='todo'?'目前沒有待簽文件。':'沒有文件。'}</li>`;
+}
+function renderUsers(){
+  const el=$('detail');
+  if(!selUser){el.innerHTML=`<h2>人員管理</h2><p>從左側選一位同仁編輯，或按「新增人員」。</p><p class="route">新增同仁時設定帳號與密碼，再把帳號密碼交給同仁登入。同仁第一次登入時，系統會要求他改成自己的密碼。離職同仁請用「停用」，過去的簽核紀錄會保留。</p><div class="sec adm"><h3>批次匯入人員</h3><p class="route" style="margin:0">上傳 CSV 檔（可用 Excel 另存為「CSV UTF-8」），欄位順序：工號、姓名、初始密碼、職稱（選填）、Email（選填）。第一列若是標題會自動略過；已存在的工號會跳過。這個檔案含有密碼，匯入後請刪除，不要上傳到 GitHub。</p><div class="row"><button class="ghost" type="button" id="uImport">選擇 CSV 檔匯入</button><input type="file" id="uCsv" accept=".csv,text/csv" hidden></div><p class="route" id="uImpMsg" style="margin:0"></p></div><div class="sec adm"><h3>備份</h3><p class="route" style="margin:0">下載全部人員與單據資料（JSON 檔）。附件檔案存在 Supabase Storage，不含在這個備份裡。建議每週備份一次。</p><div class="row"><button class="ghost" type="button" id="uBackup">匯出備份</button></div></div>`;return}
+  const nw=selUser==='new',u=nw?{n:'',t:'',d:'',e:'',acct:'',pw:'',role:'user',off:false}:USERS[selUser];if(!u){selUser=null;renderUsers();return}
+  const cnt=nw?0:S.docs.filter(d=>d.by===selUser||d.steps.some(x=>x.u===selUser)).length;
+  el.innerHTML=`<h2>${nw?'新增人員':'編輯人員'}</h2>${nw?'':`<p class="route">參與過 ${cnt} 份單據</p>`}
+  <form id="fUser" style="max-width:520px;margin-top:16px">
+   <div class="field"><label for="uName">姓名</label><input type="text" id="uName" required value="${esc(u.n)}"></div>
+   <div class="field"><label for="uAcct">登入帳號</label><input type="text" id="uAcct" required autocomplete="off" value="${esc(u.acct)}" placeholder="例如：jiaying"></div>
+   <div class="field"><label for="uPw">${nw?'密碼':'重設密碼'}</label><input type="text" id="uPw" ${nw?'required':''} autocomplete="off" placeholder="${nw?'設定登入密碼':'留空表示不變更'}"><span class="route">至少 6 個字元。同仁登入後系統會要求他改成自己的密碼。密碼由 Supabase 加密保存，連管理員也看不到；同仁忘記密碼時，請在這裡重新設定。</span></div>
+   <div class="field"><label for="uEmail">Email（收通知用，選填）</label><input type="email" id="uEmail" value="${esc(u.e)}" placeholder="name@公司網域"></div>
+   <div class="field"><label for="uTitle">職稱（選填）</label><input type="text" id="uTitle" value="${esc(u.t||'')}" placeholder="例如：業務專員"></div>
+   <div class="field"><label for="uFix">固定簽核角色（選填）</label><select id="uFix"><option value="">無</option>${Object.entries(ROLES).map(([r,l])=>`<option value="${r}"${!nw&&(S.roles[r]===selUser||(r==='seal'&&(S.roles.sealMore||[]).includes(selUser)))?' selected':''}>${l}</option>`).join('')}</select><span class="route">簽核路線裡的副總經理、協理、總經理、董事長、總裁、印章管理由這裡指定，每個角色只能指定一位，印章管理可以指定多位。</span></div>
+   <div class="field"><label for="uRole">權限</label><select id="uRole"><option value="user"${u.role==='user'?' selected':''}>一般同仁：可送單、簽核、查看自己的紀錄</option><option value="mgr"${u.role==='mgr'?' selected':''}>主管：可送單、簽核，並查看組員的單據紀錄</option><option value="admin"${u.role==='admin'?' selected':''}>系統管理員：可查看全部單據、作廢、刪除、編輯、管理人員</option></select></div>
+   <div class="field" id="teamBox"${u.role==='mgr'?'':' hidden'}><label for="tSearch">組員名單（<span id="tCnt">${(u.team||[]).length}</span> 位）</label><input type="text" id="tSearch" placeholder="搜尋姓名或工號" autocomplete="off"><div id="tList" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-top:6px">${Object.entries(USERS).filter(([k,x])=>k!==selUser&&x.role!=='admin').sort((a,b)=>((u.team||[]).includes(b[0])?1:0)-((u.team||[]).includes(a[0])?1:0)).map(([k,x])=>`<label class="chk" data-q="${esc((x.n+' '+x.acct).toLowerCase())}" style="margin:2px 0"><input type="checkbox" value="${esc(k)}"${(u.team||[]).includes(k)?' checked':''}> ${esc(x.n)} <span class="route">${esc(x.acct)}${x.off?'・已停用':''}</span></label>`).join('')}</div><span class="route">勾選這位主管可以查看哪些同仁的單據（唯讀，不能代簽）。已勾選的排在最上面。</span></div>
+   ${nw?'':`<label class="chk"><input type="checkbox" id="uOff"${u.off?' checked':''}> 停用這個帳號（離職或暫停使用）</label><p class="route">停用後無法登入、也不會出現在指定主管名單，過去的簽核紀錄會保留。</p>`}
+   <div class="row" style="margin-top:12px"><button class="go" type="submit">${nw?'新增人員':'儲存'}</button><button class="ghost" type="button" id="uCancel">取消</button>${nw||selUser===me?'':'<button class="no" type="button" id="uDel" style="margin-left:auto">刪除這位人員</button>'}</div>
+  </form>`;
+}
+$('detail').addEventListener('change',e=>{if(e.target.id==='uRole'){const b=$('teamBox');if(b)b.hidden=e.target.value!=='mgr'}if(e.target.closest&&e.target.closest('#tList')){$('tCnt').textContent=document.querySelectorAll('#tList input:checked').length}});
+$('detail').addEventListener('input',e=>{if(e.target.id!=='tSearch')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#tList label[data-q]').forEach(l=>{l.hidden=!!q&&!l.dataset.q.includes(q)})});
+$('detail').addEventListener('submit',async e=>{
+  if(e.target.id!=='fUser')return;e.preventDefault();
+  const v={n:$('uName').value.trim(),acct:$('uAcct').value.trim(),e:$('uEmail').value.trim().toLowerCase(),t:$('uTitle').value.trim(),d:'',role:$('uRole').value,off:$('uOff')?$('uOff').checked:false};v.team=v.role==='mgr'?[...document.querySelectorAll('#tList input:checked')].map(x=>x.value):[];
+  const pw=$('uPw').value.trim();if(pw&&pw.length<6){toast('密碼至少 6 個字元');return}
+  if(!/^[A-Za-z0-9._-]{2,40}$/.test(v.acct)){toast('帳號只能用英文字母、數字、. _ -');return}
+  if(!v.n||!v.acct||(selUser==='new'&&!pw)){toast('請填寫姓名、帳號、密碼');return}
+  if(Object.entries(USERS).some(([k,u])=>k!==selUser&&u.acct.toLowerCase()===v.acct.toLowerCase())){toast('這個帳號已經有人使用');return}
+  if(selUser===me&&(v.off||v.role!=='admin')){toast('不能停用自己或拿掉自己的管理員權限');return}
+  const fx=$('uFix').value;
+  try{if(selUser==='new'){const k='u'+Date.now().toString(36);await fn({action:'create',ukey:k,acct:v.acct,password:pw,admin:v.role==='admin'});USERS[k]=v;selUser=k;toast(`已新增 ${v.n}，帳號 ${v.acct}`)}
+  else{const o=USERS[selUser];await fn({action:'update',ukey:selUser,acct:v.acct!==o.acct?v.acct:undefined,password:pw||undefined,off:v.off,admin:v.role==='admin'});Object.assign(o,v);toast(`已儲存 ${v.n} 的資料`)}}catch(err){toast('帳號設定失敗：'+err.message);return}
+  for(const r of Object.keys(ROLES))if(S.roles[r]===selUser&&r!==fx)S.roles[r]='';
+  S.roles.sealMore=(S.roles.sealMore||[]).filter(k=>k!==selUser);
+  if(!S.roles.seal&&S.roles.sealMore.length)S.roles.seal=S.roles.sealMore.shift();
+  if(fx==='seal'){if(!S.roles.seal||S.roles.seal===selUser)S.roles.seal=selUser;else S.roles.sealMore.push(selUser)}else if(fx)S.roles[fx]=selUser;
+  save();render();
+});
+$('detail').addEventListener('click',e=>{if(e.target.id==='uCancel'){selUser=null;render()}
+  if(e.target.id==='uDel'){const k=selUser,u=USERS[k];if(!u)return;
+    const fixed=Object.entries(S.roles||{}).find(([,x])=>x===k);
+    if(fixed){toast(`${u.n} 是固定簽核角色「${ROLES[fixed[0]]}」，請先把這個角色改指定給別人再刪除`);return}
+    const pend=S.docs.filter(d=>d.status==='run'&&d.steps[curStep(d)]&&(d.steps[curStep(d)].u===k||(d.steps[curStep(d)].k==='stamp'&&sealers().length<2&&sealers().includes(k)))).length;
+    if(pend){toast(`${u.n} 還有 ${pend} 份待簽單據，請先處理再刪除`);return}
+    ask({t:`刪除 ${u.n}？`,m:`刪除後 ${u.n}（帳號 ${u.acct}）無法登入，也會從人員名單移除，且無法復原。過去的簽核紀錄會保留，姓名後面標示「已刪除」。如果只是暫時不用，建議改用「停用」。`,btn:'確定刪除',reason:false},async()=>{try{await fn({action:'delete',ukey:k})}catch(err){toast('刪除失敗：'+err.message);return}S.gone=S.gone||{};S.gone[k]=u.n;delete USERS[k];for(const l of Object.values(S.lastSup||{}))void l;selUser=null;save();render();toast(`已刪除 ${u.n}`)})}
+});
+function renderDetail(){
+  const d=S.docs.find(x=>x.id===sel),el=$('detail');
+  if(!d){el.innerHTML=`<p class="empty">從左側選一份文件查看內容與簽核進度。</p>`;return}
+  const i=curStep(d),px=isAdmin()&&d.status==='run'&&!isMine(d.steps[i]),myTurn=d.status==='run'&&(isMine(d.steps[i])||px);
+  const pxBox=px?`<div style="background:color-mix(in srgb,var(--gold) 18%,transparent);border-radius:8px;padding:8px 10px"><b>管理員代簽</b>：代 ${esc(nm(d.steps[i].u))}（${esc(d.steps[i].r)}）執行這一關，會記入稽核紀錄並通知本人。</div><label for="pxR">代簽原因（必填）</label><input type="text" id="pxR" placeholder="例如：林總經理出差，已電話同意">`:'';
+  const steps=`<div class="step ok"><span class="r">申請人</span><span class="n">${esc(nm(d.by))}</span><span class="r">送出 ${esc(d.at)}</span></div>`+d.steps.map(s=>{const cls=s.s==='cur'?'cur':s.s==='ok'?'ok':s.s==='bad'?'bad':'';const st=s.s==='ok'&&s.k==='stamp'?`<em style="color:var(--ok)">✓ 已用印</em>`:s.s==='ok'?(s.sig?`<img alt="${esc(nm(s.u))} 的簽名" src="${esc(s.sig)}">`:`<em>✓ 已核准</em>`):s.s==='bad'?`<em style="color:var(--bad)">退回</em>`:s.s==='cur'?`<em>待簽核</em>`:`<em>尚未輪到</em>`;return `<div class="step ${cls}"><span class="r">${esc(s.r)}</span><span class="n">${esc(who(s))}</span><div class="stamp">${st}</div><span class="r">${esc(s.at||'')}${s.c?'・'+esc(s.c):''}${s.px?'・由 '+esc(nm(s.px))+' 代簽':''}</span></div>`}).join('');
+  let act='';
+  if(myTurn&&d.steps[i].k==='stamp')act=`<div class="sec act"><h3 style="margin:0;color:var(--ink)">請完成用印</h3>${pxBox}<p style="margin:0">總經理已核准。請用印後，把用印好的文件（掃描檔或照片）夾帶上來，系統會連同檔案通知申請人。</p>
+    <label for="stFile">夾帶用印後文件（必填，可多個）</label><input type="file" id="stFile" multiple accept=".pdf,image/*,.doc,.docx">
+    <label for="cmt">備註（選填）</label><textarea id="cmt" rows="2" placeholder="例如：已蓋公司大章，正本兩份請至管理部領取"></textarea>
+    <div class="row"><button class="go" id="stampOk">已完成用印，送回申請人</button></div></div>`;
+  else if(myTurn)act=`<div class="sec act"><h3 style="margin:0;color:var(--ink)">${px?'代為簽核':'輪到您簽核'}</h3>${pxBox}
+    <label for="cmt">意見（退回時必填）</label><textarea id="cmt" rows="2" placeholder="例如：同意／請補附相關資料"></textarea>
+    <div><div class="row" style="justify-content:space-between"><span>手寫簽名</span><button class="ghost" id="clr" style="min-height:36px">清除</button></div><canvas id="pad" aria-label="簽名板"></canvas><small class="route">${S.sigs[me]?'已帶入您上次的簽名，可直接核准或重簽。':'用滑鼠或手指簽名，下次會自動帶入。'}</small></div>
+    <div class="field" style="margin:0"><label for="addSg">加簽：指定簽核人（選填）</label><select id="addSg"><option value="">不需要加簽</option>${Object.entries(USERS).filter(([k,x])=>!x.off&&x.role!=='admin'&&k!==me&&k!==d.steps[i].u&&k!==d.by).map(([k,x])=>`<option value="${esc(k)}">${esc(x.n)}${x.t?'・'+esc(x.t):''}（${esc(x.acct)}）</option>`).join('')}</select><span class="route">需要另一位同意時選擇。您核准後，文件會先送給這位簽核，再繼續原本的下一關。</span></div>
+    <div class="row"><button class="go" id="ok">核准並簽名</button><button class="no" id="bad">退回</button></div></div>`;
+  else if(d.by===me&&d.status==='bad')act=`<div class="sec act">${(()=>{const b=d.steps.find(s=>s.s==='bad')||{};return b.c==='申請人抽回'?`<h3 style="margin:0;color:var(--ink)">您已抽回這份文件</h3><p style="margin:0">可以修改內容、附件或指定主管後再送出。</p>`:`<h3 style="margin:0;color:var(--ink)">文件被 ${esc(nm(b.u))} 退回</h3><p style="margin:0">退回原因：${esc(b.c||'')}</p>`})()}<div class="row"><button class="go" id="resend">修改內容後重新送出</button><button class="ghost" id="delMine" style="color:var(--bad)">刪除這份單據</button></div></div>`;
+  else if(d.by===me&&d.status==='run'&&i===0)act=`<div class="sec row"><button class="ghost" id="pull">抽回文件</button><span class="route">第一關尚未簽核前可以抽回。</span></div>`;
+  el.innerHTML=`<div class="meta"><span>${esc(d.no)}</span><span>${esc(TYPES[d.type].n)}</span>${pill(d)}</div>
+   <h2>${esc(d.title)}</h2><div class="meta"><span>申請人：${esc(nm(d.by))}</span><span>${esc(where(d))}</span></div>
+   ${d.desc?`<p style="white-space:pre-wrap">${esc(d.desc)}</p>`:''}${(d.imgs||[]).length?`<div class="dshots">${d.imgs.map((u,j)=>`<img alt="說明截圖 ${j+1}" src="${esc(u)}">`).join('')}</div>`:''}
+   ${(d.stamped||[]).length?`<div class="sec act" style="border-color:var(--ok)"><h3 style="margin:0;color:var(--ink)">用印後文件</h3><span class="route">由 ${esc(nm((d.steps.find(x=>x.k==='stamp')||{}).u))} 於 ${esc((d.steps.find(x=>x.k==='stamp')||{}).at||'')} 夾帶</span><div class="files">${d.stamped.map(chip).join('')}</div>${d.stamped.some(f=>f.img)?`<div class="dshots">${d.stamped.filter(f=>f.img).map(f=>`<img alt="${esc(f.n)}" src="${esc(f.img)}">`).join('')}</div>`:''}</div>`:''}
+   <div class="sec"><h3>附件</h3>${d.files.length?`<div class="files">${d.files.map(chip).join('')}</div>`:'<span class="route">無附件</span>'}</div>
+   <div class="sec"><h3>簽核進度</h3><div class="steps">${steps}</div></div>
+   ${act}
+   ${isAdmin()&&d.status!=='del'?`<div class="sec adm"><h3>管理員操作</h3><div class="row"><button class="ghost" id="aEdit">編輯單據</button>${d.status!=='void'?`<button class="ghost" id="aVoid" style="color:var(--bad)">作廢</button>`:''}<button class="no" id="aDel">刪除</button></div><span class="route">每個動作都要填原因，並記入稽核紀錄、通知申請人。編輯不會重跑簽核流程。</span></div>`:''}
+   ${isAdmin()&&d.status==='del'?`<div class="sec adm"><h3>管理員操作</h3><div class="row"><button class="ghost" id="aRestore">還原單據</button></div><span class="route">已刪除的單據只有管理員看得到，稽核紀錄保留。</span></div>`:''}
+   ${d.status==='ok'?`<div class="sec"><button class="ghost" id="sheetBtn">檢視簽核頁</button></div>`:''}
+   <div class="sec"><h3>稽核紀錄（不可修改）</h3><table class="stack"><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>意見</th></tr></thead><tbody>${d.log.slice().reverse().map(r=>`<tr><td class="w">${esc(r[0])}</td><td class="w">${esc(nm(r[1]))}</td><td class="w">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody></table></div>`;
+  if(myTurn&&d.steps[i].k!=='stamp')setupPad();
+}
+let pad,drawn=false;
+function setupPad(){
+  pad=$('pad');const c=pad.getContext('2d');const r=pad.getBoundingClientRect();const k=window.devicePixelRatio||1;
+  pad.width=r.width*k;pad.height=r.height*k;c.scale(k,k);c.lineWidth=2.4;c.lineCap='round';c.strokeStyle='#1a1817';drawn=false;
+  if(S.sigs[me]){const im=new Image();im.onload=()=>{c.drawImage(im,0,0,r.width,r.height);drawn=true};im.src=S.sigs[me]}
+  let on=false;const pt=e=>{const b=pad.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+  pad.onpointerdown=e=>{on=true;pad.setPointerCapture(e.pointerId);const[x,y]=pt(e);c.beginPath();c.moveTo(x,y)};
+  pad.onpointermove=e=>{if(!on)return;const[x,y]=pt(e);c.lineTo(x,y);c.stroke();drawn=true};
+  pad.onpointerup=()=>{on=false};
+  $('clr').onclick=()=>{c.clearRect(0,0,r.width,r.height);drawn=false};
+}
+function pxCheck(d){const s=d.steps[curStep(d)];if(isMine(s)||!isAdmin())return {ok:true};const el=$('pxR'),r=el?el.value.trim():'';if(!r){toast('代簽時請填寫代簽原因');el&&el.focus();return {ok:false}}return {ok:true,u:s.u,r}}
+function approve(d,stamp){
+  const P=pxCheck(d);if(!P.ok)return;
+  if(!stamp&&!drawn){toast('請先簽名再核准');return}
+  const i=curStep(d),s=d.steps[i],cm=$('cmt').value.trim();let sig='';if(!stamp){sig=pad.toDataURL('image/png');S.sigs[me]=sig}
+  const ad=!stamp&&$('addSg')?$('addSg').value:'';if(ad&&USERS[ad]){d.steps.splice(i+1,0,{r:'加簽（'+nm(me)+' 指定）',u:ad,s:'wait',add:me});d.log.push([now(),me,'指定加簽',nm(ad)])}
+  if(!P.u&&s.k==='stamp')s.u=me;Object.assign(s,{s:'ok',at:now(),c:cm,sig});if(P.u)s.px=me;d.log.push([now(),me,(P.u?`代 ${nm(P.u)} `:'')+(stamp?'完成用印':'核准'),[P.u?'代簽原因：'+P.r:'',stamp?[cm,'夾帶：'+(d.stamped||[]).map(f=>f.n).join('、')].filter(Boolean).join('；'):cm].filter(Boolean).join('；')]);if(P.u)notify(P.u,`您在「${d.title}」的${s.r}關卡已由管理員代簽，原因：${P.r}`);
+  const by=P.u?`${nm(me)}（代 ${nm(s.u)}）`:nm(me);notify(me,`您已${stamp?'完成用印':'核准'}：${d.title}（申請人 ${nm(d.by)}）`);
+  if(i+1<d.steps.length){d.steps[i+1].s='cur';const nx=d.steps[i+1].u;if(d.by!==me)notify(d.by,`您的單據已由 ${by} ${stamp?'完成用印':'核准'}：${d.title}，目前在 ${who(d.steps[i+1])}（${d.steps[i+1].r}）`);for(const t of (d.steps[i+1].k==='stamp'&&sealers().length?sealers():[nx]))notify(t,d.steps[i+1].k==='stamp'?`請用印：${d.title}（總經理已核准）`:`待簽核：${d.title}（${nm(d.by)} 送出）`);toast(`已核准，已通知下一關 ${who(d.steps[i+1])}`)}
+  else{d.status='ok';d.log.push([now(),'系統','結案','簽核完成，紀錄保存在系統中']);notify(d.by,stamp?`簽核完畢：${d.title}，${by} 已完成用印並附上用印後文件，請至系統查看`:`簽核完畢：${d.title}，${by} 已核准，全部關卡完成`);toast(`全部核准！已通知 ${nm(d.by)}，文件已歸檔`)}
+  save();render();
+}
+function reject(d){
+  const P=pxCheck(d);if(!P.ok)return;
+  const cm=$('cmt').value.trim();if(!cm){toast('退回時請填寫原因');$('cmt').focus();return}
+  const s=d.steps[curStep(d)];Object.assign(s,{s:'bad',at:now(),c:cm});if(P.u){s.px=me;notify(P.u,`您在「${d.title}」的${s.r}關卡已由管理員代為退回，原因：${P.r}`)}d.status='bad';d.log.push([now(),me,(P.u?`代 ${nm(P.u)} `:'')+'退回',(P.u?'代簽原因：'+P.r+'；':'')+cm]);
+  notify(d.by,`已退回：${d.title}，由 ${P.u?nm(me)+'（代 '+nm(P.u)+'）':nm(me)} 退回，原因：${cm}`);if(d.by!==me)notify(me,`您已退回：${d.title}（申請人 ${nm(d.by)}）`);toast(`已退回，已通知 ${nm(d.by)}`);save();render();
+}
+function restart(d,label){
+  d.steps.forEach((s,j)=>{s.s=j===0?'cur':'wait';delete s.at;delete s.c;delete s.sig;delete s.px});d.status='run';d.log.push([now(),me,label,'']);
+  notify(d.steps[0].u,`待簽核：${d.title}（${nm(d.by)} 送出）`);
+}
+$('detail').addEventListener('click',e=>{
+  const d=S.docs.find(x=>x.id===sel);if(!d)return;const id=e.target.id;
+  if(id==='ok')approve(d);else if(id==='stampOk'){if(!pxCheck(d).ok)return;const fs=[...$('stFile').files];if(!fs.length){toast('請先夾帶用印後的文件');$('stFile').focus();return}
+    if(fs.some(f=>f.size>20*1048576)){toast('單一檔案不能超過 20 MB');return}const sb2=$('stampOk');sb2.disabled=true;sb2.textContent='上傳中…';(async()=>{const out=[];try{for(const f of fs)out.push({n:f.name,z:sz(f.size),p:await upl(f,d.id),img:f.type.startsWith('image/')?await shrink(f):null})}catch(err){toast('上傳失敗：'+(err.message||err));sb2.disabled=false;sb2.textContent='已完成用印，送回申請人';return}d.stamped=out;approve(d,true)})()}else if(id==='bad')reject(d);
+  else if(id==='resend')openForm(d);
+  else if(id==='delMine')ask({t:'刪除這份單據？',m:`「${d.title}」刪除後會從您的清單移除，無法再送出。`,btn:'確定刪除',reason:false},()=>{const prev=d.status;d.status='del';d.prev=prev;d.log.push([now(),me,'申請人刪除','']);toast('已刪除');sel=null;save();render()});
+  else if(id==='aEdit')openForm(d,true);
+  else if(id==='aVoid')ask({t:'作廢這份單據？',m:`「${d.title}」作廢後流程立即終止，保留在紀錄中，不能再簽核或重送。`,btn:'確定作廢',reason:true},r=>{d.prev=d.status;d.status='void';d.steps.forEach(s=>{if(s.s==='cur')s.s='wait'});d.log.push([now(),me,'管理員作廢',r]);notify(d.by,`您的單據已被管理員作廢：${d.title}，原因：${r}`);toast('已作廢，已通知申請人');save();render()});
+  else if(id==='aDel')ask({t:'刪除這份單據？',m:`「${d.title}」刪除後所有人的清單都看不到，只有管理員可在「全部單據」查看或還原。`,btn:'確定刪除',reason:true},r=>{d.prev=d.status;d.status='del';d.steps.forEach(s=>{if(s.s==='cur')s.s='wait'});d.log.push([now(),me,'管理員刪除',r]);notify(d.by,`您的單據已被管理員刪除：${d.title}，原因：${r}`);toast('已刪除，已通知申請人');save();render()});
+  else if(id==='aRestore'){d.status='bad';d.steps.forEach(s=>{if(s.s==='cur')s.s='wait'});if(!d.steps.some(s=>s.s==='bad'))d.steps[0].s='bad',d.steps[0].c='管理員還原，待申請人重送';d.log.push([now(),me,'管理員還原','還原為「已退回」，由申請人修改後重送']);toast('已還原為已退回狀態');save();render()}
+  else if(id==='pull'){d.status='bad';d.steps[0].s='bad';d.steps[0].c='申請人抽回';d.log.push([now(),me,'抽回','']);toast('已抽回，可修改後重新送出');save();render()}
+  else if(id==='sheetBtn')showSheet(d);
+});
+function showSheet(d){
+  $('sheet').innerHTML=`<div class="sheet"><h4>簽核紀錄頁</h4><div style="font-size:13px;color:#6b625e">${esc(d.no)}・${esc(TYPES[d.type].n)}・${esc(d.title)}</div>
+  <table style="margin-top:12px"><thead><tr><th>關卡</th><th>簽核人</th><th>簽名</th><th>時間</th></tr></thead><tbody>
+  <tr><td>申請人</td><td>${esc(nm(d.by))}</td><td>—</td><td class="w">${esc(d.at)}</td></tr>
+  ${d.steps.map(s=>`<tr><td>${esc(s.r)}</td><td>${esc(who(s))}${s.px?`<br><small>（由 ${esc(nm(s.px))} 代簽）</small>`:''}</td><td>${s.k==='stamp'?'已用印':s.sig?`<img alt="簽名" src="${esc(s.sig)}">`:'（系統核准紀錄）'}</td><td class="w">${esc(s.at||'')}</td></tr>`).join('')}</tbody></table></div>`;
+  open('mSheet');
+}
+const open=id=>{$(id).classList.add('on');const f=$(id).querySelector('select,input,button');f&&f.focus()};
+document.querySelectorAll('.modal').forEach(m=>{m.addEventListener('click',e=>{if(m.dataset.force)return;if(e.target===m||e.target.hasAttribute('data-close'))m.classList.remove('on')})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.on').forEach(m=>{if(!m.dataset.force)m.classList.remove('on')})});
+$('filt').addEventListener('input',e=>{const f=fOf(),m={fQ:'q',fType:'type',fSt:'st',fFrom:'from',fTo:'to'}[e.target.id];if(!m)return;f[m]=e.target.value;renderItems()});
+$('filt').addEventListener('change',e=>{const f=fOf(),m={fType:'type',fSt:'st',fFrom:'from',fTo:'to'}[e.target.id];if(!m)return;f[m]=e.target.value;renderItems()});
+$('filt').addEventListener('click',e=>{if(e.target.id!=='fClr')return;FL[tab]={q:'',type:'',st:'',from:'',to:''};$('filt').dataset.tab='';render()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}});
+$('list').addEventListener('input',e=>{if(e.target.id!=='uSearch')return;const q=e.target.value.trim().toLowerCase();S.uq=e.target.value;document.querySelectorAll('#list li[data-q]').forEach(li=>{li.hidden=!!q&&!li.dataset.q.includes(q)})});
+$('list').addEventListener('click',e=>{const u=e.target.closest('[data-uid]');if(u){selUser=u.dataset.uid;render();if(innerWidth<760)$('detail').scrollIntoView({behavior:'smooth'});return}const b=e.target.closest('[data-id]');if(b){sel=+b.dataset.id;render();if(innerWidth<760)$('detail').scrollIntoView({behavior:'smooth'})}});
+$('bell').addEventListener('click',()=>{const mine=S.notes.filter(x=>x.u===me);$('inbox').innerHTML=mine.length?mine.map(x=>`<li>${esc(x.msg)}<small>${esc(x.at)}・系統通知</small></li>`).join(''):'<li>目前沒有通知。</li>';mine.forEach(x=>x.read=true);save();render();open('mInbox')});
+const fillRoute=()=>{$('nRoute').textContent='簽核路線：'+fullRoute($('nType').value,$('nSup').value).map(([u,r])=>`${r}（${u?nm(u):'尚未指定'}）`).join(' → ')};
+let confirmReset=false;
+const fillSup=()=>{const nc={};for(const u of Object.values(USERS))nc[u.n]=(nc[u.n]||0)+1;$('nSup').innerHTML=Object.entries(USERS).filter(([k,u])=>k!==me&&!u.off&&u.role!=='admin').map(([k,u])=>`<option value="${k}">${esc(u.n)}${u.t?'・'+esc(u.t):''}${nc[u.n]>1?'（'+esc(u.acct)+'）':''}</option>`).join('');const last=(S.lastSup||{})[me]||(me==='chen'?'wkb':'chen');if(last!==me&&USERS[last]&&!USERS[last].off)$('nSup').value=last;else $('nSup').selectedIndex=0};
+$('nType').innerHTML=Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${esc(t.n)}</option>`).join('');$('nType').onchange=fillRoute;$('nSup').onchange=fillRoute;
+let askCb=null;
+function ask(o,cb){$('mAskT').textContent=o.t;$('askMsg').textContent=o.m;$('askOk').textContent=o.btn;$('askWrap').hidden=!o.reason;$('askReason').value='';$('askReason').required=!!o.reason;askCb=cb;open('mAsk');if(o.reason)$('askReason').focus()}
+$('fAsk').addEventListener('submit',e=>{e.preventDefault();const r=$('askReason').value.trim();$('mAsk').classList.remove('on');const cb=askCb;askCb=null;cb&&cb(r)});
+let editId=null,oldFiles=[],adminEdit=false;
+const drawOld=()=>{$('nOld').innerHTML=oldFiles.map((f,j)=>`<div class="file">${esc(f.n)} <span>${esc(f.z)}</span><button type="button" class="ghost" data-rmf="${j}" style="min-height:28px;padding:0 8px" aria-label="移除附件 ${esc(f.n)}">×</button></div>`).join('')};
+$('nOld').addEventListener('click',e=>{const b=e.target.closest('[data-rmf]');if(b){oldFiles.splice(+b.dataset.rmf,1);drawOld()}});
+function openForm(d,adm){
+  $('fNew').reset();adminEdit=!!adm;$('nType').disabled=adminEdit;$('nSup').disabled=adminEdit;editId=d?d.id:null;shots=d?(d.imgs||[]).slice():[];oldFiles=d?d.files.slice():[];drawShots();drawOld();fillSup();
+  $('mNewT').textContent=adminEdit?`管理員編輯（${d.no}）`:d?`修改後重新送出（${d.no}）`:'新增簽核單';$('nSubmit').textContent=adminEdit?'儲存修改':d?'重新送出簽核':'送出簽核';
+  if(d){$('nType').value=d.type;$('nSup').value=d.steps[0].u;$('nTitle').value=d.title;$('nDesc').value=d.desc}
+  fillRoute();open('mNew');
+}
+$('newBtn').addEventListener('click',()=>{if(isAdmin()){tab='users';selUser='new';render();setTimeout(()=>$('uName')&&$('uName').focus(),0);return}openForm(null)});
+let shots=[];
+const drawShots=()=>{$('nShots').innerHTML=shots.map((u,j)=>`<div class="shot"><img alt="截圖 ${j+1}" src="${esc(u)}"><button type="button" data-rm="${j}" aria-label="移除截圖 ${j+1}">×</button></div>`).join('')};
+const shrink=f=>new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);let q=0.85,u=c.toDataURL('image/jpeg',q);while(u.length>600000&&q>0.4){q-=0.15;u=c.toDataURL('image/jpeg',q)}res(u)};im.onerror=()=>res(null);im.src=r.result};r.onerror=()=>res(null);r.readAsDataURL(f)});
+const addFiles=async fs=>{let n=0;for(const f of fs){if(!f||!f.type.startsWith('image/'))continue;const u=await shrink(f);if(u){shots.push(u);n++}}if(n){drawShots();toast(`已貼上 ${n} 張截圖`)}return n};
+$('nDesc').addEventListener('paste',e=>{const fs=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile());if(fs.some(f=>f&&f.type.startsWith('image/'))){e.preventDefault();addFiles(fs)}});
+$('nDesc').addEventListener('dragover',e=>e.preventDefault());
+$('nDesc').addEventListener('drop',e=>{const fs=[...(e.dataTransfer?.files||[])];if(fs.some(f=>f.type.startsWith('image/'))){e.preventDefault();addFiles(fs)}});
+$('nShots').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){shots.splice(+b.dataset.rm,1);drawShots()}});
+$('fNew').addEventListener('submit',async e=>{
+  e.preventDefault();const type=$('nType').value,sup=$('nSup').value;
+  if(!adminEdit){if(!sup){toast('請先指定直屬主管');return}const miss=TYPES[type].route.filter(([r])=>!RL()[r]||!USERS[RL()[r]]).map(([r])=>ROLES[r]);if(miss.length){toast(`系統還沒指定${miss.join('、')}，請 admin 到人員管理設定「固定簽核角色」`);return}}
+  const picked=[...$('nFile').files];if(picked.some(f=>f.size>20*1048576)){toast('單一附件不能超過 20 MB');return}
+  const btn=$('nSubmit'),ot=btn.textContent;btn.disabled=true;btn.textContent='處理中…';let id=editId;const files=[];
+  try{if(id==null)id=await nextId();for(const f of picked)files.push({n:f.name,z:sz(f.size),p:await upl(f,id)})}catch(err){toast('附件上傳失敗：'+(err.message||err));return}finally{btn.disabled=false;btn.textContent=ot}
+  if(editId!=null&&adminEdit){const d=S.docs.find(x=>x.id===editId);if(d){const ch=[];const nt=$('nTitle').value.trim(),nd=$('nDesc').value.trim();if(nt!==d.title)ch.push('主旨');if(nd!==d.desc||(d.imgs||[]).length!==shots.length)ch.push('說明');if(files.length||oldFiles.length!==d.files.length)ch.push('附件');
+    Object.assign(d,{title:nt,desc:nd,imgs:shots.slice(),files:oldFiles.concat(files)});d.log.push([now(),me,'管理員編輯',ch.length?'修改：'+ch.join('、'):'未修改內容']);if(ch.length)notify(d.by,`管理員編輯了您的單據：${d.title}（${ch.join('、')}）`);save();$('mNew').classList.remove('on');editId=null;adminEdit=false;render();toast('已儲存修改，已記入稽核紀錄')}return}
+  if(editId!=null){const d=S.docs.find(x=>x.id===editId);if(d){const ch=[];const nt=$('nTitle').value.trim(),nd=$('nDesc').value.trim();if(nt!==d.title)ch.push('主旨');if(nd!==d.desc||(d.imgs||[]).length!==shots.length)ch.push('說明');if(files.length||oldFiles.length!==d.files.length)ch.push('附件');if(type!==d.type)ch.push('表單類型');if(sup!==d.steps[0].u)ch.push('直屬主管');
+    Object.assign(d,{type,title:nt,desc:nd,imgs:shots.slice(),files:oldFiles.concat(files),status:'run',steps:mk(type,[{s:'cur'}],sup)});d.log.push([now(),me,'修改後重新送出',ch.length?'修改：'+ch.join('、'):'未修改內容']);S.lastSup=S.lastSup||{};S.lastSup[me]=sup;
+    notify(d.steps[0].u,`待簽核（重新送出）：${d.title}（${nm(me)}）`);notify(me,`已重新送出：${d.title}，目前在 ${nm(d.steps[0].u)}（${d.steps[0].r}）`);save();$('mNew').classList.remove('on');editId=null;tab='mine';sel=d.id;render();toast(`已重新送出，已通知 ${nm(d.steps[0].u)}`)}return}
+  const d={id,no:`A-${new Date().getFullYear()}-${String(id).padStart(4,'0')}`,type,title:$('nTitle').value.trim(),desc:$('nDesc').value.trim(),imgs:shots.slice(),by:me,at:now(),ts:new Date().toISOString().slice(0,10),files,status:'run',steps:mk(type,[{s:'cur'}],sup),log:[[now(),me,'送出簽核','指定直屬主管：'+nm(sup)]]};S.lastSup=S.lastSup||{};S.lastSup[me]=sup;
+  S.docs.unshift(d);notify(d.steps[0].u,`待簽核：${d.title}（${nm(me)} 送出）`);notify(me,`已送出：${d.title}（${d.no}），目前在 ${nm(d.steps[0].u)}（${d.steps[0].r}）`);save();
+  $('mNew').classList.remove('on');tab='mine';sel=id;render();toast(`已送出，已通知 ${nm(d.steps[0].u)}`);
+});
+$('detail').addEventListener('click',e=>{if(e.target.id==='uImport')$('uCsv').click();
+  if(e.target.id==='uBackup'&&DB){const o={exportedAt:new Date().toISOString(),kv:Object.fromEntries(DB.M)};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=`esign-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('備份已下載')}});
+$('detail').addEventListener('change',async e=>{if(e.target.id!=='uCsv')return;const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('uImpMsg');
+  const txt=(await f.text()).replace(/^\uFEFF/,'');const rows=txt.split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim().replace(/^"|"$/g,''))).filter(r=>r[0]);
+  if(rows.length&&!/^[A-Za-z0-9._-]{2,40}$/.test(rows[0][0]))rows.shift();
+  const have=new Set(Object.values(USERS).map(u=>u.acct.toLowerCase()));const todo=[],bad=[];
+  for(const [a,n,pw,t,em] of rows){if(!/^[A-Za-z0-9._-]{2,40}$/.test(a)||!n||!pw){bad.push(a||'(空白)');continue}if(have.has(a.toLowerCase()))continue;have.add(a.toLowerCase());const p=/^[a-z][0-9]{9}$/i.test(pw)?pw.toUpperCase():pw;if(p.length<6){bad.push(a);continue}todo.push({ukey:'r'+a.toUpperCase(),acct:a,password:p,n,t:t||'',e:(em||'').toLowerCase()})}
+  if(!todo.length){msg.textContent=`沒有新的人員可匯入${bad.length?'（格式有誤：'+bad.join('、')+'）':''}`;return}
+  let ok=0;const fail=[];for(let i=0;i<todo.length;i+=20){const part=todo.slice(i,i+20);msg.textContent=`匯入中… ${i}/${todo.length}`;
+   try{const r=await fn({action:'bulk',users:part.map(({ukey,acct,password})=>({ukey,acct,password}))});const done=new Set(r.done||[]);for(const u of part)if(done.has(u.ukey)){USERS[u.ukey]={n:u.n,t:u.t,d:'',e:u.e,acct:u.acct,role:'user',off:false};ok++}for(const x of r.fail||[])fail.push(x.acct+'：'+x.error)}catch(err){fail.push(...part.map(u=>u.acct+'：'+err.message))}}
+  save();render();const m2=$('uImpMsg');if(m2)m2.textContent=`已匯入 ${ok} 位。${bad.length?'格式有誤略過：'+bad.join('、')+'。':''}${fail.length?'失敗：'+fail.join('；'):''}`;toast(`已匯入 ${ok} 位同仁`)});
+sb.auth.getSession().then(({data})=>{if(data&&data.session)afterAuth().catch(()=>showLogin());else showLogin()});syncUI();
+}
+</script>
+</body>
+</html>
