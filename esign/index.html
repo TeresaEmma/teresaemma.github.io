@@ -262,7 +262,10 @@ const isAdmin=()=>!!(USERS[me]&&USERS[me].role==='admin');
 const isMgr=()=>!!(USERS[me]&&USERS[me].role==='mgr');
 const pill=d=>`<span class="pill ${STAT[d.status][1]}">${STAT[d.status][0]}</span>`;
 const where=d=>{if(d.status==='void')return '已作廢';if(d.status==='del')return '已刪除';if(d.status==='ok')return '已結案';if(d.status==='bad')return '退回給申請人';const i=curStep(d);return `目前在：${who(d.steps[i])}（${d.steps[i].r}）`};
-const notify=(u,msg)=>{if(!u||!USERS[u])return;S.notes.unshift({u,msg,at:now(),read:false,mail:USERS[u].e||''})};
+// 系統通知同時寄 Email：收件地址由伺服器（send-mail 函式）從人員名單查出，沒填 Email 的同仁只收系統內通知
+let MQ=[],mqT=null;
+const flushMail=()=>{mqT=null;const items=MQ.splice(0,20);if(!items.length)return;sb.functions.invoke('send-mail',{body:{items}}).then(({data,error})=>{if(error||(data&&data.error))console.warn('Email 通知寄送失敗',error||data.error);else if(data&&data.failed&&data.failed.length)console.warn('部分 Email 未寄出',data.failed)}).catch(e=>console.warn('Email 通知寄送失敗',e));if(MQ.length)mqT=setTimeout(flushMail,300)};
+const notify=(u,msg)=>{if(!u||!USERS[u])return;S.notes.unshift({u,msg,at:now(),read:false,mail:USERS[u].e||''});if(USERS[u].e&&!USERS[u].off){MQ.push({u,msg});if(!mqT)mqT=setTimeout(flushMail,300)}};
 let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)};
 
 $('loginLogo').src=document.querySelector('.top .logo img').src;
@@ -434,7 +437,7 @@ $('detail').addEventListener('click',e=>{
   else if(id==='aVoid')ask({t:'作廢這份單據？',m:`「${d.title}」作廢後流程立即終止，保留在紀錄中，不能再簽核或重送。`,btn:'確定作廢',reason:true},r=>{d.prev=d.status;d.status='void';d.steps.forEach(s=>{if(s.s==='cur')s.s='wait'});d.log.push([now(),me,'管理員作廢',r]);notify(d.by,`您的單據已被管理員作廢：${d.title}，原因：${r}`);toast('已作廢，已通知申請人');save();render()});
   else if(id==='aDel')ask({t:'刪除這份單據？',m:`「${d.title}」刪除後所有人的清單都看不到，只有管理員可在「全部單據」查看或還原。`,btn:'確定刪除',reason:true},r=>{d.prev=d.status;d.status='del';d.steps.forEach(s=>{if(s.s==='cur')s.s='wait'});d.log.push([now(),me,'管理員刪除',r]);notify(d.by,`您的單據已被管理員刪除：${d.title}，原因：${r}`);toast('已刪除，已通知申請人');save();render()});
   else if(id==='aRestore'){d.status='bad';d.steps.forEach(s=>{if(s.s==='cur')s.s='wait'});if(!d.steps.some(s=>s.s==='bad'))d.steps[0].s='bad',d.steps[0].c='管理員還原，待申請人重送';d.log.push([now(),me,'管理員還原','還原為「已退回」，由申請人修改後重送']);toast('已還原為已退回狀態');save();render()}
-  else if(id==='pull'){d.status='bad';d.steps[0].s='bad';d.steps[0].c='申請人抽回';d.log.push([now(),me,'抽回','']);toast('已抽回，可修改後重新送出');save();render()}
+  else if(id==='pull'){d.status='bad';d.steps[0].s='bad';d.steps[0].c='申請人抽回';d.log.push([now(),me,'抽回','']);notify(d.steps[0].u,`申請人已抽回：${d.title}（${nm(me)}），這份文件暫時不需要您簽核`);notify(me,`已抽回：${d.title}，可修改後重新送出`);toast('已抽回，可修改後重新送出');save();render()}
   else if(id==='sheetBtn')showSheet(d);
 });
 function showSheet(d){

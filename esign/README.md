@@ -64,7 +64,8 @@
 
 - 資料庫 500 MB、附件空間 1 GB，單一附件上限 20 MB。
 - 連續 7 天沒有人使用，Supabase 會暫停專案；登入 Supabase 打開專案按 **Restore** 即可恢復，資料不會消失。
-- 目前只有系統內通知（右上角「通知」），還不會寄 Email。
+- 每則系統內通知（右上角「通知」）也會寄 Email 給該同仁（送件、待簽核、核准、退回、抽回、重新送出、結案、管理員作廢／刪除／編輯／代簽）。同仁要在「人員管理」填了 Email 才會收到信。
+- 寄信使用 Edge Function `send-mail` 經 SMTP 寄出，需在 Supabase › Edge Functions › Secrets 設定 `SMTP_HOST`、`SMTP_PORT`（填 465）、`SMTP_USER`、`SMTP_PASS`，選填 `MAIL_FROM`、`APP_URL`。Gmail 請先開啟兩步驟驗證，再用「應用程式密碼」當 `SMTP_PASS`，每日上限約 500 封。
 
 ## 安全說明
 
