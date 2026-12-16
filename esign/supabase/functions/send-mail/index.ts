@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   try {
-    const host = Deno.env.get("SMTP_HOST"), user = Deno.env.get("SMTP_USER"), pass = Deno.env.get("SMTP_PASS");
+    const host = Deno.env.get("SMTP_HOST"), user = Deno.env.get("SMTP_USER"), pass = (Deno.env.get("SMTP_PASS") ?? "").replace(/\s+/g, "");
     if (!host || !user || !pass) return json({ ok: false, error: "尚未設定 SMTP，Email 未寄出" });
     const port = Number(Deno.env.get("SMTP_PORT") ?? "465");
     const from = Deno.env.get("MAIL_FROM") || user;
